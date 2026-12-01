@@ -34,7 +34,7 @@ export function crearEstados(o: {
       id: `radar-${o.hoy}`,
       tipo: 'radar',
       duracion: 15_000,
-      mapa: `https://embed.ventusky.com/?p=${lat};${lon};${conCampo ? 7 : 5}&l=rain-3h&w=soft${pin}`,
+      mapa: `https://embed.ventusky.com/?p=${lat};${lon};${conCampo ? 7 : 5}&l=radar&w=soft${pin}`,
       pie: conCampo ? '🌧️ Radar de lluvia en vivo sobre tu campo' : '🌧️ Radar de lluvia en vivo · Santa Cruz',
       boton: o.radarId ? { texto: 'Abrir mi radar', accion: { tipo: 'enlace', url: `/radar/${o.radarId}` } } : undefined,
     },

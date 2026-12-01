@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export const viewport = { themeColor: '#101c37', maximumScale: 1, userScalable: false };
+export const viewport = { themeColor: '#0f3d2e', maximumScale: 1, userScalable: false };
 
 export default async function RadarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,40 +39,44 @@ export default async function RadarPage({ params }: { params: Promise<{ id: stri
 
   const nombre = c.nombre?.trim() || `Radar ${id}`;
   const conUbicacion = Number.isFinite(c.lat) && Number.isFinite(c.lon) && c.lat !== null && c.lon !== null;
+  // Capa "radar" por defecto (en el mapa se puede cambiar a lluvia, viento…); zoom de región alrededor del campo
   const mapa = conUbicacion
-    ? `https://embed.ventusky.com/?p=${c.lat};${c.lon};5&l=rain-3h&w=soft&pin=${c.lat};${c.lon};dot;${encodeURIComponent(nombre)}`
+    ? `https://embed.ventusky.com/?p=${c.lat};${c.lon};7&l=radar&w=soft&pin=${c.lat};${c.lon};dot;${encodeURIComponent(nombre)}`
     : null;
 
   return (
     <div className={`${s.app} ${zilla.variable} ${inter.variable} ${mono.variable}`}>
-      <div className={s.mapa}>
-        <div className={s.cargando}>{mapa ? 'Cargando pronóstico…' : 'Este campo no tiene ubicación registrada'}</div>
-        {mapa && (
-          <iframe className={s.frame} src={mapa} sandbox="allow-scripts allow-same-origin" allowFullScreen title={`Mapa de precipitación de ${nombre}`} />
-        )}
-      </div>
-
-      <div className={s.overlay}>
-        <header className={s.cabecera}>
+      <header className={s.cabecera}>
+        <div className={s.logo}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={s.logo} src="/img/logo.png" alt="iAgro" />
-          <div className={s.textos}>
-            <div className={s.marca}>iAgro · Temporada de Siembra</div>
-            <h1 className={s.nombre}>{nombre}</h1>
-            <p className={s.meta}>{conUbicacion ? `Lat ${c.lat}, Lon ${c.lon}` : 'Sin coordenadas'}</p>
-          </div>
-        </header>
-        <div className={s.temporada} aria-hidden="true" />
-        <div className={s.leyenda}>
-          <span className={s.chip}><span className={`${s.punto} ${s.suave}`} />Suave</span>
-          <span className={s.chip}><span className={`${s.punto} ${s.moderada}`} />Moderada</span>
-          <span className={s.chip}><span className={`${s.punto} ${s.intensa}`} />Intensa</span>
+          <img src="/img/app-192.png" alt="IAGRO 360" />
         </div>
-      </div>
+        <div className={s.textos}>
+          <div className={s.marca}>IAGRO 360 · Radar de lluvia</div>
+          <h1 className={s.nombre}>{nombre}</h1>
+          <div className={s.chips}>
+            <span className={s.enVivo}><i />En vivo</span>
+            {conUbicacion && <span className={s.coords}>{c.lat!.toFixed(4)}, {c.lon!.toFixed(4)}</span>}
+          </div>
+        </div>
+      </header>
+
+      <main className={s.mapa}>
+        <div className={s.cargando}>
+          {mapa ? <><span className={s.giro} />Cargando radar…</> : 'Este campo no tiene ubicación registrada'}
+        </div>
+        {mapa && (
+          <>
+            <iframe className={s.frame} src={mapa} sandbox="allow-scripts allow-same-origin" allowFullScreen title={`Radar de lluvia de ${nombre}`} />
+            {/* El logo de Ventusky se ve, pero tocarlo no saca al cliente del radar (el enlace está en el pie) */}
+            <div className={s.escudo} aria-hidden="true" />
+          </>
+        )}
+      </main>
 
       <footer className={s.pie}>
-        iAgro · Pronóstico de precipitación en tiempo real · Datos de lluvia por{' '}
-        <a href="https://www.ventusky.com" target="_blank" rel="noopener noreferrer">Ventusky.com</a>
+        <span>Radar en tiempo real · IAGRO 360</span>
+        <a href="https://www.ventusky.com" target="_blank" rel="noopener noreferrer">Datos: Ventusky.com</a>
       </footer>
     </div>
   );
