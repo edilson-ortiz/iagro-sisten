@@ -229,11 +229,14 @@ export function firmaImagenValida(p: ParamsImagen, s: string | null) {
 }
 
 /** Ruta de la imagen del pronóstico (la hora en la URL hace que WhatsApp no reutilice una vieja) */
-export function rutaImagen(lat: number, lon: number, lugar: string, general: boolean) {
-  const p: ParamsImagen = {
+export function paramsImagen(lat: number, lon: number, lugar: string, general: boolean): ParamsImagen {
+  return {
     lat: lat.toFixed(4), lon: lon.toFixed(4), lugar: lugar.slice(0, 40), general: general ? '1' : '0',
     hora: String(Math.floor(Date.now() / 3_600_000)),
   };
+}
+
+export function rutaImagen(p: ParamsImagen) {
   const q = new URLSearchParams({ ...p, s: firmarImagen(p) });
   return `/panel/api/whatsapp/imagen?${q.toString()}`;
 }

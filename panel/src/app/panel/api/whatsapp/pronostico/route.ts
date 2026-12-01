@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { pronosticoWa, rutaImagen, tokenWaValido } from '@/lib/pronostico-wa';
+import { paramsImagen, pronosticoWa, rutaImagen, tokenWaValido } from '@/lib/pronostico-wa';
+import { imagenWa } from '@/lib/imagen-wa';
 
 /**
  * Pronóstico para el bot de WhatsApp (flujo n8n "IAGRO · Bot WhatsApp").
@@ -22,7 +23,10 @@ export async function GET(req: Request) {
   const general = q.get('general') === '1';
   try {
     const { dias, fuentes } = await pronosticoWa(lat, lon);
-    return NextResponse.json({ dias, fuentes, imagen: rutaImagen(lat, lon, lugar, general) });
+    const p = paramsImagen(lat, lon, lugar, general);
+    // La imagen se empieza a generar ya: cuando Meta la descargue (segundos después) estará lista
+    imagenWa(p).catch((e) => console.error('[whatsapp] imagen anticipada', (e as Error).message));
+    return NextResponse.json({ dias, fuentes, imagen: rutaImagen(p) });
   } catch (err) {
     console.error('[whatsapp] pronóstico', (err as Error).message);
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });
