@@ -9,10 +9,10 @@ import type { Mosaico } from '@/lib/mapa-satelital';
 export const ANCHO = 900;
 export const ALTO = 840;
 
-const VERDE = '#1f7a4d';
-const AZUL = '#1565c0';
+export const VERDE = '#1f7a4d';
+export const AZUL = '#1565c0';
 
-function Icono({ d, tamano = 56 }: { d: DiaPronostico; tamano?: number }) {
+export function Icono({ d, tamano = 56 }: { d: DiaPronostico; tamano?: number }) {
   const t = tamano;
   if (d.mm >= 1) {
     return (
@@ -69,7 +69,7 @@ function Pin({ x, y, color }: { x: number; y: number; color: string }) {
  * Arriba a la izquierda: el lugar del pronóstico. Con mosaicos, mapa satelital real centrado en la ubicación
  * con su pin; sin mosaicos (no se pudieron bajar), un mapa dibujado.
  */
-function Mapa({ general, mosaico }: { general: boolean; mosaico: Mosaico[] | null }) {
+export function Mapa({ general, mosaico }: { general: boolean; mosaico: Mosaico[] | null }) {
   const color = general ? '#7a8580' : '#e53935';
   if (mosaico) {
     return (
@@ -109,7 +109,7 @@ function Mapa({ general, mosaico }: { general: boolean; mosaico: Mosaico[] | nul
 
 
 /** Flecha hacia donde sopla el viento (la API da de dónde viene: N = 0°) */
-function Flecha({ grados }: { grados: number | null }) {
+export function Flecha({ grados }: { grados: number | null }) {
   if (grados == null) return null;
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" style={{ marginRight: 6 }}>
@@ -120,7 +120,8 @@ function Flecha({ grados }: { grados: number | null }) {
   );
 }
 
-const NOMBRE_FUENTE: Record<string, string> = { ventusky: 'Ventusky', windy: 'Windy', foreca: 'Foreca' };
+// Nombres que ve el cliente (no se publican los nombres comerciales de las fuentes)
+export const NOMBRE_FUENTE: Record<string, string> = { ventusky: 'IAGRO', windy: 'ECMWF', foreca: 'LIBRE' };
 
 // Columnas de la tabla: ancho en px (suman el ancho útil de 844)
 const COLUMNAS = [

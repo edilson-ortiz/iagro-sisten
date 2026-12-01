@@ -66,7 +66,7 @@ async function enviarA(tel: string, aviso: Aviso) {
   await Promise.all(subs.map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, datos, {
-        vapidDetails: { subject: 'https://iagro360.xyz', publicKey: publica, privateKey: privada },
+        vapidDetails: { subject: 'https://iagro-360.com', publicKey: publica, privateKey: privada },
         TTL: aviso.tipo === 'difusion' ? 3 * 86400 : 12 * 3600, urgency: 'high', timeout: 10_000,
       });
       enviados++;

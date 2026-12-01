@@ -35,7 +35,7 @@ export function Perfil({ telefono, app, radarId, sinVer, alCerrar, alVerEstados,
           <div className={s.perfilAcciones}>
             <button type="button" onClick={alVerEstados}><span>◎</span>Estados</button>
             {radarId && <a href={`/radar/${radarId}`} target="_blank" rel="noopener noreferrer"><span>🌧️</span>Mi radar</a>}
-            <a href="https://iagro360.xyz" target="_blank" rel="noopener noreferrer"><span>🌐</span>Sitio web</a>
+            <a href="https://iagro-360.com" target="_blank" rel="noopener noreferrer"><span>🌐</span>Sitio web</a>
           </div>
         </section>
 
@@ -47,7 +47,7 @@ export function Perfil({ telefono, app, radarId, sinVer, alCerrar, alVerEstados,
           <dl className={s.perfilDatos}>
             <div><dt>🕒</dt><dd>Atención automática las 24 horas</dd></div>
             <div><dt>📍</dt><dd>Santa Cruz de la Sierra, Bolivia</dd></div>
-            <div><dt>🌐</dt><dd><a href="https://iagro360.xyz" target="_blank" rel="noopener noreferrer">iagro360.xyz</a></dd></div>
+            <div><dt>🌐</dt><dd><a href="https://iagro-360.com" target="_blank" rel="noopener noreferrer">iagro-360.com</a></dd></div>
           </dl>
         </section>
 

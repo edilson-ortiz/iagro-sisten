@@ -26,9 +26,14 @@ export type DiaPronostico = {
   dir: string;            // dirección más frecuente (N, NE, E, SE, S, SO, O, NO)
   dir45: number | null;   // la misma en grados (0, 45 … 315), de dónde viene el viento
   parcial: string | null; // hoy con pocas horas por delante: "Esta noche", "Hoy (tarde y noche)"…
+  acuerdo?: { llueve: number; total: number } | null;   // solo en el promedio: modelos que prevén lluvia ese día
 };
 
-export type Pronostico = { dias: DiaPronostico[]; fuentes: string[] };
+/** Fuentes de /todas (en la imagen van con otro nombre: ver NOMBRE_MODELO en la imagen) */
+export const MODELOS = ['ventusky', 'windy', 'foreca'] as const;
+export type Modelo = (typeof MODELOS)[number];
+
+export type Pronostico = { dias: DiaPronostico[]; fuentes: string[]; modelos: Partial<Record<Modelo, DiaPronostico[]>> };
 
 type Hora = { h?: string; td?: unknown; sr?: unknown; rp?: unknown; vsd?: unknown; vg?: unknown; vdId?: string; vd45?: unknown };
 type DiaApi = { fecha?: string; horarios?: Hora[] };
@@ -107,6 +112,7 @@ export async function pronosticoDeApi(base: string, lat: number, lon: number): P
   let r = await pedir('/todas/hourly');
   let fuentes: string[];
   let data: DiaApi[];
+  const modelos: Partial<Record<Modelo, DiaPronostico[]>> = {};
   if (r.status === 404) {
     r = await pedir('/forecast/hourly');
     if (!r.ok) throw new Error(`La API IAGRO respondió ${r.status}`);
@@ -114,14 +120,25 @@ export async function pronosticoDeApi(base: string, lat: number, lon: number): P
     fuentes = ['ventusky'];
   } else {
     if (!r.ok) throw new Error(`La API IAGRO respondió ${r.status}${r.status === 502 ? ' (fallaron las tres fuentes)' : ''}`);
-    const j = (await r.json()) as { fuentes?: string[]; errores?: Record<string, string>; promedio?: { data?: DiaApi[] } };
+    type Bloque = { data?: DiaApi[] } | null;
+    const j = (await r.json()) as { fuentes?: string[]; errores?: Record<string, string>; promedio?: Bloque } & Partial<Record<Modelo, Bloque>>;
     data = j.promedio?.data ?? [];
     fuentes = (j.fuentes ?? []).filter((f) => !j.errores?.[f]);
     if (j.errores && Object.keys(j.errores).length) console.warn('[whatsapp] fuentes caídas:', JSON.stringify(j.errores));
+    // Cada modelo por separado, para la imagen comparativa (una fuente caída viene en null)
+    for (const m of MODELOS) {
+      const dm = j[m]?.data;
+      if (dm?.length) modelos[m] = resumir(dm);
+    }
   }
   const dias = resumir(data);
   if (!dias.length) throw new Error('La API IAGRO no devolvió días de pronóstico');
-  return { dias, fuentes };
+  // Cuántos modelos dicen que llueve (≥ 1 mm) cada día: "3 de 3 modelos"
+  for (const d of dias) {
+    const delDia = Object.values(modelos).map((lista) => lista?.find((x) => x.fecha === d.fecha)).filter(Boolean) as DiaPronostico[];
+    d.acuerdo = delDia.length ? { llueve: delDia.filter((x) => x.mm >= 1).length, total: delDia.length } : null;
+  }
+  return { dias, fuentes, modelos };
 }
 
 export async function pronosticoWa(lat: number, lon: number): Promise<Pronostico> {

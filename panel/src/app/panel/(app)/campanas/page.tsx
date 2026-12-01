@@ -80,7 +80,7 @@ export default async function CampanasPage() {
           <p>Sin webhook, el panel consulta a Chatwoot cada pocos minutos. Con el webhook, entregado, leído y las respuestas se ven al instante:</p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>En Chatwoot: <strong>Configuración → Integraciones → Webhooks → Agregar</strong>.</li>
-            <li>Pega esta URL (usa la dirección pública del sitio, ej. https://iagro360.xyz):
+            <li>Pega esta URL (usa la dirección pública del sitio, ej. https://iagro-360.com):
               <code className="mt-1 block break-all rounded bg-muted px-2 py-1 text-foreground">{origen}/panel/api/chatwoot/webhook?token={token}</code>
             </li>
             <li>Marca los eventos <strong>Mensaje creado</strong> y <strong>Mensaje actualizado</strong>.</li>
