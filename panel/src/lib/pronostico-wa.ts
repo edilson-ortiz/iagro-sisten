@@ -4,9 +4,10 @@ import { query, sql } from '@/lib/db';
 
 /**
  * Pronóstico para el bot de WhatsApp (flujo n8n "IAGRO · Bot WhatsApp") y su imagen.
- * La API IAGRO atiende de a una consulta (con varias a la vez se cuelga): aquí van en fila,
- * y cada zona (~1 km) se guarda 30 min, así la imagen que pide Meta no vuelve a consultarla.
- * Los días se resumen igual que en el bot (nodo "Formatear Pronóstico + Radar").
+ * Fuente: /todas/hourly de la API IAGRO (promedio de Ventusky, Windy y Foreca); si esa ruta todavía no
+ * está publicada (404), /forecast/hourly (solo Ventusky). La API atiende de a una consulta (con varias a la
+ * vez se cuelga): aquí van en fila, y cada zona (~1 km) se guarda 30 min, así la imagen que pide Meta
+ * no vuelve a consultarla. Los días se resumen igual que en el bot (nodo "Formatear Pronóstico + Radar").
  */
 
 export type DiaPronostico = {
@@ -16,31 +17,52 @@ export type DiaPronostico = {
   ddmm: string;           // 02/11
   min: number | null;
   max: number | null;
-  mm: number;             // lluvia total del día
-  prob: number;           // probabilidad máxima de las horas con lluvia
+  mm: number;             // lluvia total del día (1 decimal)
+  prob: number;           // probabilidad máxima de las horas con lluvia (0 = sin dato o sin lluvia)
   inicio: string | null;  // hora de la primera lluvia (HH:mm)
+  tramo: string | null;   // cuándo llueve más: madrugada, mañana, tarde o noche
   viento: number;         // km/h promedio
-  dir: string;            // dirección más frecuente
+  rafaga: number | null;  // ráfaga máxima (km/h)
+  dir: string;            // dirección más frecuente (N, NE, E, SE, S, SO, O, NO)
+  dir45: number | null;   // la misma en grados (0, 45 … 315), de dónde viene el viento
+  parcial: string | null; // hoy con pocas horas por delante: "Esta noche", "Hoy (tarde y noche)"…
 };
 
-type Hora = { h?: string; td?: string | number; sr?: string | number; rp?: string | number; vsd?: string | number; vdId?: string };
+export type Pronostico = { dias: DiaPronostico[]; fuentes: string[] };
+
+type Hora = { h?: string; td?: unknown; sr?: unknown; rp?: unknown; vsd?: unknown; vg?: unknown; vdId?: string; vd45?: unknown };
 type DiaApi = { fecha?: string; horarios?: Hora[] };
 
 const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const TRAMOS = ['madrugada', 'mañana', 'tarde', 'noche'];
 const DURACION = 30 * 60_000;
 const DIAS_MAX = 8;
 
 const num = (v: unknown) => { const n = parseFloat(String(v)); return Number.isFinite(n) ? n : NaN; };
+const hora = (h?: string) => Number(String(h ?? '').slice(0, 2));
+const tramoDe = (h?: string) => TRAMOS[Math.min(3, Math.floor(hora(h) / 6))];
 
 function resumir(data: DiaApi[]): DiaPronostico[] {
-  return data.filter((d) => /^\d{2}\/\d{2}\/\d{4}$/.test(d.fecha ?? '')).slice(0, DIAS_MAX).map((d) => {
+  return data.filter((d) => /^\d{2}\/\d{2}\/\d{4}$/.test(d.fecha ?? '')).slice(0, DIAS_MAX).map((d, i) => {
     const horas = d.horarios ?? [];
     const temps = horas.map((h) => num(h.td)).filter((v) => !Number.isNaN(v));
     const vientos = horas.map((h) => num(h.vsd)).filter((v) => !Number.isNaN(v));
+    const rafagas = horas.map((h) => num(h.vg)).filter((v) => !Number.isNaN(v) && v > 0);
     const lluvia = horas.filter((h) => num(h.sr) > 0);
-    const dirs = new Map<string, number>();
-    for (const h of horas) if (h.vdId) dirs.set(h.vdId, (dirs.get(h.vdId) ?? 0) + 1);
+    const dirs = new Map<string, { n: number; g: number }>();
+    for (const h of horas) if (h.vdId) dirs.set(h.vdId, { n: (dirs.get(h.vdId)?.n ?? 0) + 1, g: num(h.vd45) });
+    const dir = [...dirs.entries()].sort((a, b) => b[1].n - a[1].n)[0];
+    // Tramo con más lluvia
+    const porTramo = new Map<string, number>();
+    for (const h of lluvia) porTramo.set(tramoDe(h.h), (porTramo.get(tramoDe(h.h)) ?? 0) + num(h.sr));
+    const tramo = [...porTramo.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    // Hoy: la API trae solo las horas que faltan; si quedan pocas, se dice de qué parte del día es
+    const tramosHoy = [...new Set(horas.map((h) => tramoDe(h.h)))];
+    const parcial = i === 0 && tramosHoy.length && tramosHoy.length < 3
+      ? (tramosHoy.length === 1 && tramosHoy[0] === 'noche' ? 'Esta noche' : `Hoy (${tramosHoy.join(' y ')})`)
+      : null;
+    const probs = lluvia.map((h) => num(h.rp)).filter((v) => !Number.isNaN(v) && v >= 0);   // -1 = sin dato
     const [dia, mes, anio] = d.fecha!.split('/').map(Number);
     const semana = new Date(Date.UTC(anio, mes - 1, dia)).getUTCDay();
     return {
@@ -51,45 +73,69 @@ function resumir(data: DiaApi[]): DiaPronostico[] {
       min: temps.length ? Math.round(Math.min(...temps)) : null,
       max: temps.length ? Math.round(Math.max(...temps)) : null,
       mm: Math.round(horas.reduce((s, h) => s + (num(h.sr) || 0), 0) * 10) / 10,
-      prob: lluvia.length ? Math.round(Math.max(...lluvia.map((h) => num(h.rp) || 0))) : 0,
+      prob: probs.length ? Math.round(Math.max(...probs)) : 0,
       inicio: lluvia[0]?.h ? String(lluvia[0].h).slice(0, 5) : null,
+      tramo,
       viento: vientos.length ? Math.round(vientos.reduce((a, b) => a + b, 0) / vientos.length) : 0,
-      dir: [...dirs.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '',
+      rafaga: rafagas.length ? Math.round(Math.max(...rafagas)) : null,
+      dir: dir?.[0] ?? '',
+      dir45: dir && Number.isFinite(dir[1].g) ? dir[1].g : null,
+      parcial,
     };
   });
 }
 
-const cache = new Map<string, { dias: DiaPronostico[]; hasta: number }>();
-const enCurso = new Map<string, Promise<DiaPronostico[]>>();
+const cache = new Map<string, { pronostico: Pronostico; hasta: number }>();
+const enCurso = new Map<string, Promise<Pronostico>>();
 let fila: Promise<unknown> = Promise.resolve();
 
 const claveZona = (lat: number, lon: number) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
 
-async function consultar(lat: number, lon: number) {
+async function consultar(lat: number, lon: number): Promise<Pronostico> {
   const [c] = await query<{ url: string }>(sql`SELECT bot_clima.cfg_texto('lluvia_api_url', '') AS url`);
   const base = (c?.url ?? '').replace(/\/+$/, '');
   if (!base) throw new Error('Falta la URL de la API IAGRO (Configuración → Alerta de lluvia).');
-  const r = await fetch(`${base}/forecast/hourly?lat=${lat}&lon=${lon}`, { cache: 'no-store', signal: AbortSignal.timeout(45_000) });
-  if (!r.ok) throw new Error(`La API IAGRO respondió ${r.status}`);
-  const j = (await r.json()) as { data?: DiaApi[] };
-  const dias = resumir(j.data ?? []);
-  if (!dias.length) throw new Error('La API IAGRO no devolvió días de pronóstico');
-  return dias;
+  return pronosticoDeApi(base, lat, lon);
 }
 
-export async function pronosticoWa(lat: number, lon: number): Promise<DiaPronostico[]> {
+/** Consulta la API IAGRO en `base` (ej. http://192.168.1.10:3001) y resume los días */
+export async function pronosticoDeApi(base: string, lat: number, lon: number): Promise<Pronostico> {
+  const pedir = (ruta: string) => fetch(`${base}${ruta}?lat=${lat}&lon=${lon}`, { cache: 'no-store', signal: AbortSignal.timeout(40_000) });
+
+  // Promedio de las 3 fuentes; si la API todavía no tiene /todas (404), la de siempre (Ventusky)
+  let r = await pedir('/todas/hourly');
+  let fuentes: string[];
+  let data: DiaApi[];
+  if (r.status === 404) {
+    r = await pedir('/forecast/hourly');
+    if (!r.ok) throw new Error(`La API IAGRO respondió ${r.status}`);
+    data = ((await r.json()) as { data?: DiaApi[] }).data ?? [];
+    fuentes = ['ventusky'];
+  } else {
+    if (!r.ok) throw new Error(`La API IAGRO respondió ${r.status}${r.status === 502 ? ' (fallaron las tres fuentes)' : ''}`);
+    const j = (await r.json()) as { fuentes?: string[]; errores?: Record<string, string>; promedio?: { data?: DiaApi[] } };
+    data = j.promedio?.data ?? [];
+    fuentes = (j.fuentes ?? []).filter((f) => !j.errores?.[f]);
+    if (j.errores && Object.keys(j.errores).length) console.warn('[whatsapp] fuentes caídas:', JSON.stringify(j.errores));
+  }
+  const dias = resumir(data);
+  if (!dias.length) throw new Error('La API IAGRO no devolvió días de pronóstico');
+  return { dias, fuentes };
+}
+
+export async function pronosticoWa(lat: number, lon: number): Promise<Pronostico> {
   const k = claveZona(lat, lon);
   const guardado = cache.get(k);
-  if (guardado && guardado.hasta > Date.now()) return guardado.dias;
+  if (guardado && guardado.hasta > Date.now()) return guardado.pronostico;
   let p = enCurso.get(k);
   if (!p) {
     const tarea = fila.then(() => consultar(lat, lon));
     fila = tarea.catch(() => {});
     p = tarea
-      .then((dias) => {
+      .then((pronostico) => {
         if (cache.size > 2000) for (const [x, v] of cache) if (v.hasta < Date.now()) cache.delete(x);
-        cache.set(k, { dias, hasta: Date.now() + DURACION });
-        return dias;
+        cache.set(k, { pronostico, hasta: Date.now() + DURACION });
+        return pronostico;
       })
       .finally(() => enCurso.delete(k));
     enCurso.set(k, p);

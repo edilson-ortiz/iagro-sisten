@@ -23,12 +23,12 @@ export async function GET(req: Request) {
   try {
     const general = p.general === '1';
     // Mapa satelital real del lugar (zona de la ciudad si es el pronóstico general); si falla, mapa dibujado
-    const [dias, mosaico] = await Promise.all([
+    const [{ dias, fuentes }, mosaico] = await Promise.all([
       pronosticoWa(lat, lon),
       recorteSatelital(lat, lon, general ? 11 : 15, MAPA_ANCHO, MAPA_ALTO).catch(() => null),
     ]);
     return new ImageResponse(
-      <ImagenPronostico dias={dias} lugar={p.lugar || 'Tu ubicación'} general={general} lat={lat} lon={lon} mosaico={mosaico} />,
+      <ImagenPronostico dias={dias} fuentes={fuentes} lugar={p.lugar || 'Tu ubicación'} general={general} lat={lat} lon={lon} mosaico={mosaico} />,
       { width: ANCHO, height: ALTO, headers: { 'cache-control': 'public, max-age=1800' } },
     );
   } catch (err) {

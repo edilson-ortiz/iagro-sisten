@@ -21,8 +21,8 @@ export async function GET(req: Request) {
   const lugar = (q.get('lugar') ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Tu ubicación';
   const general = q.get('general') === '1';
   try {
-    const dias = await pronosticoWa(lat, lon);
-    return NextResponse.json({ dias, imagen: rutaImagen(lat, lon, lugar, general) });
+    const { dias, fuentes } = await pronosticoWa(lat, lon);
+    return NextResponse.json({ dias, fuentes, imagen: rutaImagen(lat, lon, lugar, general) });
   } catch (err) {
     console.error('[whatsapp] pronóstico', (err as Error).message);
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });

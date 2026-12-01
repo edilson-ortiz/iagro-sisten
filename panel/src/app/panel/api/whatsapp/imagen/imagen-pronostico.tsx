@@ -2,18 +2,18 @@ import type { DiaPronostico } from '@/lib/pronostico-wa';
 import type { Mosaico } from '@/lib/mapa-satelital';
 
 /**
- * Imagen del pronóstico de 7 días para el encabezado del mensaje de WhatsApp (next/og → PNG).
+ * Imagen del pronóstico de 7 días para el encabezado del mensaje de WhatsApp (next/og → PNG), en forma de tabla.
  * Satori solo entiende flexbox; la fuente incluida no tiene emojis: los íconos van en SVG.
  */
 
 export const ANCHO = 900;
-export const ALTO = 720;
+export const ALTO = 840;
 
 const VERDE = '#1f7a4d';
 const AZUL = '#1565c0';
 
-function Icono({ d }: { d: DiaPronostico }) {
-  const t = 56;
+function Icono({ d, tamano = 56 }: { d: DiaPronostico; tamano?: number }) {
+  const t = tamano;
   if (d.mm >= 1) {
     return (
       <svg width={t} height={t} viewBox="0 0 64 64">
@@ -28,6 +28,13 @@ function Icono({ d }: { d: DiaPronostico }) {
         <circle cx="22" cy="22" r="11" fill="#fbc02d" />
         <path d="M24 44h24a10 10 0 0 0 0-20 13 13 0 0 0-24-2 11 11 0 0 0 0 22z" fill="#b0bec5" />
         <path d="M36 49l-3 7" stroke="#1e88e5" strokeWidth="4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (d.parcial === 'Esta noche') {
+    return (
+      <svg width={t} height={t} viewBox="0 0 64 64">
+        <path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#5c6bc0" />
       </svg>
     );
   }
@@ -100,8 +107,44 @@ function Mapa({ general, mosaico }: { general: boolean; mosaico: Mosaico[] | nul
   );
 }
 
-export function ImagenPronostico({ dias, lugar, general, lat, lon, mosaico = null }: {
-  dias: DiaPronostico[]; lugar: string; general: boolean; lat: number; lon: number; mosaico?: Mosaico[] | null;
+
+/** Flecha hacia donde sopla el viento (la API da de dónde viene: N = 0°) */
+function Flecha({ grados }: { grados: number | null }) {
+  if (grados == null) return null;
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" style={{ marginRight: 6 }}>
+      <g transform={`rotate(${(grados + 180) % 360} 12 12)`}>
+        <path d="M12 2 L19 17 L12 13 L5 17 Z" fill="#455a64" />
+      </g>
+    </svg>
+  );
+}
+
+const NOMBRE_FUENTE: Record<string, string> = { ventusky: 'Ventusky', windy: 'Windy', foreca: 'Foreca' };
+
+// Columnas de la tabla: ancho en px (suman el ancho útil de 844)
+const COLUMNAS = [
+  { titulo: 'Día', ancho: 150, alinear: 'flex-start' },
+  { titulo: 'Clima', ancho: 60, alinear: 'center' },
+  { titulo: 'Mín / Máx', ancho: 130, alinear: 'center' },
+  { titulo: 'Lluvia', ancho: 105, alinear: 'center' },
+  { titulo: 'Prob.', ancho: 75, alinear: 'center' },
+  { titulo: 'Cuándo', ancho: 105, alinear: 'center' },
+  { titulo: 'Viento km/h', ancho: 125, alinear: 'center' },
+  { titulo: 'Ráfaga', ancho: 94, alinear: 'center' },
+] as const;
+
+function Celda({ i, children, color, tamano = 21 }: { i: number; children: React.ReactNode; color?: string; tamano?: number }) {
+  const c = COLUMNAS[i];
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: c.alinear, width: c.ancho, fontSize: tamano, color: color ?? '#1d2622', paddingLeft: i === 0 ? 16 : 0 }}>
+      {children}
+    </div>
+  );
+}
+
+export function ImagenPronostico({ dias, fuentes = [], lugar, general, lat, lon, mosaico = null }: {
+  dias: DiaPronostico[]; fuentes?: string[]; lugar: string; general: boolean; lat: number; lon: number; mosaico?: Mosaico[] | null;
 }) {
   const semana = dias.slice(0, 7);
   const proxima = dias.find((d) => d.mm >= 1);
@@ -111,6 +154,11 @@ export function ImagenPronostico({ dias, lugar, general, lat, lon, mosaico = nul
   const actualizado = new Date().toLocaleString('es-BO', {
     timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
+  const nombres = fuentes.map((f) => NOMBRE_FUENTE[f] ?? f);
+  const origen = nombres.length > 1
+    ? `Promedio de ${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+    : nombres.length ? `Fuente: ${nombres[0]}` : 'Pronóstico IAGRO';
+  const mm = (v: number) => (v >= 1 ? `${Math.round(v)} mm` : `${v.toFixed(1)} mm`);
 
   return (
     <div style={{ width: ANCHO, height: ALTO, display: 'flex', flexDirection: 'column', background: '#f4f8f5', padding: 28, color: '#1d2622' }}>
@@ -122,7 +170,7 @@ export function ImagenPronostico({ dias, lugar, general, lat, lon, mosaico = nul
           <div style={{ display: 'flex', fontSize: 20, color: '#5e6b65', marginTop: 2 }}>
             {general ? 'Santa Cruz (general)' : `${lat.toFixed(4)}, ${lon.toFixed(4)}`}
           </div>
-          <div style={{ display: 'flex', fontSize: 22, color: proxima ? AZUL : '#2e7d32', marginTop: 10 }}>{lluvia}</div>
+          <div style={{ display: 'flex', fontSize: 21, color: proxima ? AZUL : '#2e7d32', marginTop: 10 }}>{lluvia}</div>
           <div style={{ display: 'flex', marginTop: 12 }}>
             <div style={{
               display: 'flex', fontSize: 18, padding: '5px 16px', borderRadius: 20,
@@ -134,37 +182,45 @@ export function ImagenPronostico({ dias, lugar, general, lat, lon, mosaico = nul
         </div>
       </div>
 
-      {/* 7 días */}
-      <div style={{ display: 'flex', flex: 1, marginTop: 26 }}>
+      {/* Tabla de 7 días */}
+      <div style={{ display: 'flex', flexDirection: 'column', marginTop: 22, borderRadius: 14, overflow: 'hidden', border: '2px solid #dfe7e2', background: '#ffffff' }}>
+        <div style={{ display: 'flex', height: 46, background: VERDE }}>
+          {COLUMNAS.map((c, i) => <Celda key={c.titulo} i={i} color="#ffffff" tamano={17}>{c.titulo}</Celda>)}
+        </div>
         {semana.map((d, i) => {
           const llueve = d.mm >= 1;
+          const fondo = llueve ? '#e3f0ff' : i % 2 ? '#f7faf8' : '#ffffff';
           return (
-            <div key={d.fecha} style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', flex: 1,
-              marginLeft: i ? 10 : 0, padding: '16px 4px', borderRadius: 16,
-              background: llueve ? '#e3f0ff' : '#ffffff', border: `2px solid ${llueve ? '#90c2ff' : '#e3e8e5'}`,
-            }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ display: 'flex', fontSize: 26, color: '#1d2622' }}>{i === 0 ? 'Hoy' : d.corto}</div>
-                <div style={{ display: 'flex', fontSize: 17, color: '#6b7771' }}>{d.ddmm}</div>
-              </div>
-              <Icono d={d} />
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ display: 'flex', fontSize: 30, color: (d.max ?? 0) >= 38 ? '#c0392b' : '#1d2622' }}>{d.max ?? '–'}°</div>
-                <div style={{ display: 'flex', fontSize: 22, color: '#6b7771' }}>{d.min ?? '–'}°</div>
-              </div>
-              <div style={{ display: 'flex', fontSize: 22, color: d.mm > 0 ? AZUL : '#b5bfba' }}>
-                {d.mm >= 1 ? Math.round(d.mm) : d.mm > 0 ? d.mm.toFixed(1) : 0} mm
-              </div>
-              <div style={{ display: 'flex', fontSize: 17, color: '#6b7771' }}>{d.viento} km/h</div>
+            <div key={d.fecha} style={{ display: 'flex', height: 70, background: fondo, borderTop: i ? '1px solid #e6ece8' : 'none' }}>
+              <Celda i={0}>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', fontSize: d.parcial ? 19 : 22 }}>{d.parcial ?? (i === 0 ? 'Hoy' : d.nombre)}</div>
+                  <div style={{ display: 'flex', fontSize: 15, color: '#6b7771' }}>{i === 0 ? d.ddmm : `${d.corto} ${d.ddmm}`}</div>
+                </div>
+              </Celda>
+              <Celda i={1}><Icono d={d} tamano={44} /></Celda>
+              <Celda i={2}>
+                <span style={{ color: '#6b7771' }}>{d.min ?? '–'}°</span>
+                <span style={{ color: '#9aa5a0', margin: '0 6px' }}>/</span>
+                <span style={{ color: (d.max ?? 0) >= 38 ? '#c0392b' : '#1d2622' }}>{d.max ?? '–'}°</span>
+              </Celda>
+              <Celda i={3} color={d.mm > 0 ? AZUL : '#b5bfba'}>{d.mm > 0 ? mm(d.mm) : '–'}</Celda>
+              <Celda i={4} color={d.mm > 0 && d.prob ? AZUL : '#b5bfba'}>{d.mm > 0 && d.prob ? `${d.prob}%` : '–'}</Celda>
+              <Celda i={5} color={d.mm > 0 ? '#37474f' : '#b5bfba'} tamano={18}>{d.mm > 0 && d.tramo ? d.tramo : '–'}</Celda>
+              <Celda i={6}>
+                <Flecha grados={d.dir45} />
+                <span>{d.viento}</span>
+                <span style={{ fontSize: 15, color: '#6b7771', marginLeft: 6 }}>{d.dir}</span>
+              </Celda>
+              <Celda i={7} color={(d.rafaga ?? 0) >= 60 ? '#e65100' : '#37474f'}>{d.rafaga ?? '–'}</Celda>
             </div>
           );
         })}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16, fontSize: 17, color: '#8a958f' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14, fontSize: 16, color: '#8a958f' }}>
         <div style={{ display: 'flex', color: VERDE }}>IAGRO 360 · Pronóstico de 7 días</div>
-        <div style={{ display: 'flex' }}>Actualizado {actualizado} · lluvia en mm · viento en km/h</div>
+        <div style={{ display: 'flex' }}>{origen} · Actualizado {actualizado}</div>
       </div>
     </div>
   );
