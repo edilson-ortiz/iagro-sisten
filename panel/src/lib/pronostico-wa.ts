@@ -33,7 +33,26 @@ export type DiaPronostico = {
 export const MODELOS = ['ventusky', 'windy', 'foreca'] as const;
 export type Modelo = (typeof MODELOS)[number];
 
-export type Pronostico = { dias: DiaPronostico[]; fuentes: string[]; modelos: Partial<Record<Modelo, DiaPronostico[]>> };
+/** La hora actual (/todas/next24h): para el recuadro "ahora" de la imagen */
+export type Ahora = {
+  hora: string | null;
+  condicion: string | null;   // "nubes altas", "despejado"… (la API no da humedad)
+  temp: number | null;
+  lluvia: number;
+  prob: number | null;
+  viento: number | null;
+  dir: string;
+  dir45: number | null;
+};
+
+export type Pronostico = {
+  dias: DiaPronostico[]; fuentes: string[]; modelos: Partial<Record<Modelo, DiaPronostico[]>>; ahora: Ahora | null;
+};
+
+type HoraNext24 = {
+  hora?: string; condicion?: string; temperatura_c?: unknown; precipitacion_mm?: unknown; probabilidad_precipitacion?: unknown;
+  direccion_viento?: string; direccion_grados?: unknown; velocidad_viento_kmh?: unknown;
+};
 
 type Hora = { h?: string; td?: unknown; sr?: unknown; rp?: unknown; vsd?: unknown; vg?: unknown; vdId?: string; vd45?: unknown };
 type DiaApi = { fecha?: string; horarios?: Hora[] };
@@ -133,12 +152,40 @@ export async function pronosticoDeApi(base: string, lat: number, lon: number): P
   }
   const dias = resumir(data);
   if (!dias.length) throw new Error('La API IAGRO no devolvió días de pronóstico');
+  // La hora actual: condición del cielo de /todas/next24h; si no responde, la primera hora del pronóstico
+  let ahora: Ahora | null = null;
+  try {
+    const rn = await pedir(fuentes.length > 1 ? '/todas/next24h' : '/forecast/next24h');
+    if (rn.ok) {
+      const jn = (await rn.json()) as { promedio?: { data?: HoraNext24[] }; data?: HoraNext24[] };
+      const h = (jn.promedio?.data ?? jn.data ?? [])[0];
+      if (h) {
+        const n = (v: unknown) => (Number.isFinite(num(v)) ? Math.round(num(v)) : null);
+        ahora = {
+          hora: h.hora ?? null, condicion: h.condicion?.trim() || null, temp: n(h.temperatura_c),
+          lluvia: Math.round((num(h.precipitacion_mm) || 0) * 10) / 10, prob: n(h.probabilidad_precipitacion),
+          viento: n(h.velocidad_viento_kmh), dir: h.direccion_viento ?? '', dir45: n(h.direccion_grados),
+        };
+      }
+    }
+  } catch { /* sin "ahora": la imagen usa la primera hora */ }
+  if (!ahora) {
+    const h = data[0]?.horarios?.[0];
+    if (h) {
+      ahora = {
+        hora: h.h ?? null, condicion: null, temp: Number.isFinite(num(h.td)) ? Math.round(num(h.td)) : null,
+        lluvia: Math.round((num(h.sr) || 0) * 10) / 10, prob: Number.isFinite(num(h.rp)) && num(h.rp) >= 0 ? Math.round(num(h.rp)) : null,
+        viento: Number.isFinite(num(h.vsd)) ? Math.round(num(h.vsd)) : null, dir: h.vdId ?? '', dir45: Number.isFinite(num(h.vd45)) ? num(h.vd45) : null,
+      };
+    }
+  }
+
   // Cuántos modelos dicen que llueve (≥ 1 mm) cada día: "3 de 3 modelos"
   for (const d of dias) {
     const delDia = Object.values(modelos).map((lista) => lista?.find((x) => x.fecha === d.fecha)).filter(Boolean) as DiaPronostico[];
     d.acuerdo = delDia.length ? { llueve: delDia.filter((x) => x.mm >= 1).length, total: delDia.length } : null;
   }
-  return { dias, fuentes, modelos };
+  return { dias, fuentes, modelos, ahora };
 }
 
 export async function pronosticoWa(lat: number, lon: number): Promise<Pronostico> {

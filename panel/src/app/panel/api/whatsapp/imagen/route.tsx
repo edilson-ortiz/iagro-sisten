@@ -1,16 +1,30 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { ImageResponse } from 'next/og';
 import { firmaImagenValida, pronosticoWa, type ParamsImagen } from '@/lib/pronostico-wa';
 import { recorteSatelital } from '@/lib/mapa-satelital';
-import { ALTO, ANCHO, ImagenPronostico, MAPA_ALTO, MAPA_ANCHO } from './imagen-pronostico';
-import { ALTO_COMP, ANCHO_COMP, ImagenComparativa } from './imagen-comparativa';
+import { ALTO, ANCHO, CUERPO_ALTO, CUERPO_ANCHO, ImagenTarjeta, PIN_X, PIN_Y } from './imagen-tarjeta';
 
 /**
- * Imagen del pronóstico (PNG) para el encabezado del mensaje del bot de WhatsApp.
+ * Imagen del pronóstico (PNG, 1200 × 630) para el encabezado del mensaje del bot de WhatsApp.
  * La URL la arma /panel/api/whatsapp/pronostico (firmada): Meta la descarga al enviar el mensaje.
  * Usa el pronóstico guardado de esa zona, así no vuelve a consultar la API IAGRO.
  */
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+
+// Inter en sus pesos (public/fuentes-og): la fuente que trae next/og solo tiene peso normal
+type Fuente = { name: string; data: Buffer; weight: 400 | 500 | 600 | 700; style: 'normal' | 'italic' };
+let fuentes: Promise<Fuente[]> | null = null;
+function cargarFuentes() {
+  fuentes ??= Promise.all(([
+    ['inter-400.ttf', 400, 'normal'], ['inter-600.ttf', 600, 'normal'], ['inter-700.ttf', 700, 'normal'], ['inter-500-italica.ttf', 500, 'italic'],
+  ] as const).map(async ([archivo, weight, style]) => ({
+    name: 'Inter', data: await readFile(path.join(process.cwd(), 'public', 'fuentes-og', archivo)), weight, style,
+  })));
+  fuentes.catch(() => { fuentes = null; });   // si faltara un archivo, se reintenta en la próxima imagen
+  return fuentes;
+}
 
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
@@ -23,23 +37,15 @@ export async function GET(req: Request) {
   const lon = Number(p.lon);
   try {
     const general = p.general === '1';
-    // Mapa satelital real del lugar (zona de la ciudad si es el pronóstico general); si falla, mapa dibujado
-    const [{ dias, fuentes, modelos }, mosaico] = await Promise.all([
+    // Mapa satelital de fondo con el lugar a la izquierda (zona de la ciudad si es el pronóstico general)
+    const [{ dias, ahora }, mosaico, letras] = await Promise.all([
       pronosticoWa(lat, lon),
-      recorteSatelital(lat, lon, general ? 11 : 15, MAPA_ANCHO, MAPA_ALTO).catch(() => null),
+      recorteSatelital(lat, lon, general ? 12 : 15, CUERPO_ANCHO, CUERPO_ALTO, PIN_X, PIN_Y).catch(() => null),
+      cargarFuentes().catch(() => []),
     ]);
-    const lugar = p.lugar || 'Tu ubicación';
-    const cabeceras = { 'cache-control': 'public, max-age=1800' };
-    // Con 2 o más modelos: el promedio resaltado y los modelos lado a lado; si no, la tabla simple
-    if (Object.values(modelos).filter((m) => m?.length).length >= 2) {
-      return new ImageResponse(
-        <ImagenComparativa dias={dias} modelos={modelos} lugar={lugar} general={general} lat={lat} lon={lon} mosaico={mosaico} />,
-        { width: ANCHO_COMP, height: ALTO_COMP, headers: cabeceras },
-      );
-    }
     return new ImageResponse(
-      <ImagenPronostico dias={dias} fuentes={fuentes} lugar={lugar} general={general} lat={lat} lon={lon} mosaico={mosaico} />,
-      { width: ANCHO, height: ALTO, headers: cabeceras },
+      <ImagenTarjeta dias={dias} ahora={ahora} lugar={p.lugar || 'Tu ubicación'} general={general} lat={lat} lon={lon} mosaico={mosaico} />,
+      { width: ANCHO, height: ALTO, fonts: letras, headers: { 'cache-control': 'public, max-age=1800' } },
     );
   } catch (err) {
     console.error('[whatsapp] imagen', (err as Error).message);

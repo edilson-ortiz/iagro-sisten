@@ -25,14 +25,19 @@ function bajar(z: number, x: number, y: number) {
   return p;
 }
 
-/** Mosaicos que cubren un recuadro de ancho × alto con (lat, lon) en el centro; null si alguno no se pudo bajar */
-export async function recorteSatelital(lat: number, lon: number, zoom: number, ancho: number, alto: number): Promise<Mosaico[] | null> {
+/**
+ * Mosaicos que cubren un recuadro de ancho × alto con (lat, lon) en (puntoX, puntoY) del recuadro (por defecto el centro);
+ * null si alguno no se pudo bajar
+ */
+export async function recorteSatelital(
+  lat: number, lon: number, zoom: number, ancho: number, alto: number, puntoX = ancho / 2, puntoY = alto / 2,
+): Promise<Mosaico[] | null> {
   const total = 256 * 2 ** zoom;
   const r = (lat * Math.PI) / 180;
   const px = ((lon + 180) / 360) * total;
   const py = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * total;
-  const x0 = px - ancho / 2;
-  const y0 = py - alto / 2;
+  const x0 = px - puntoX;
+  const y0 = py - puntoY;
   const lista: { x: number; y: number }[] = [];
   for (let x = Math.floor(x0 / 256); x <= Math.floor((x0 + ancho) / 256); x++) {
     for (let y = Math.floor(y0 / 256); y <= Math.floor((y0 + alto) / 256); y++) lista.push({ x, y });
