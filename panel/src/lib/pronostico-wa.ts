@@ -49,7 +49,8 @@ function resumir(data: DiaApi[]): DiaPronostico[] {
     const temps = horas.map((h) => num(h.td)).filter((v) => !Number.isNaN(v));
     const vientos = horas.map((h) => num(h.vsd)).filter((v) => !Number.isNaN(v));
     const rafagas = horas.map((h) => num(h.vg)).filter((v) => !Number.isNaN(v) && v > 0);
-    const lluvia = horas.filter((h) => num(h.sr) > 0);
+    // Bloques con lluvia de verdad: el promedio de 3 fuentes deja décimas sueltas en casi todas las horas
+    const lluvia = horas.filter((h) => num(h.sr) >= 0.2);
     const dirs = new Map<string, { n: number; g: number }>();
     for (const h of horas) if (h.vdId) dirs.set(h.vdId, { n: (dirs.get(h.vdId)?.n ?? 0) + 1, g: num(h.vd45) });
     const dir = [...dirs.entries()].sort((a, b) => b[1].n - a[1].n)[0];
