@@ -217,9 +217,9 @@ export async function extrasDeUsuario(id: number) {
   const [r] = await query<{
     alertas_nivel: 'todas' | 'fuertes'; codigo_referido: string | null; amigos: number; premios: number;
     invitado_por_id: number | null; invitado_por: string | null; de_baja: boolean;
-    pedido_plan: string | null; pedido_monto: number | null; pedido_el: string | null;
+    pedido_plan: string | null; pedido_monto: number | null; pedido_el: string | null; cortesia: boolean;
   }>(sql`
-    SELECT u.alertas_nivel, u.codigo_referido, u.referidos_premiados AS premios,
+    SELECT u.alertas_nivel, u.codigo_referido, u.referidos_premiados AS premios, u.cortesia,
            (SELECT count(*) FROM bot_clima.usuarios x WHERE x.referido_por = u.id)::int AS amigos,
            u.referido_por AS invitado_por_id, p.nombre AS invitado_por,
            EXISTS (SELECT 1 FROM bot_clima.bajas_whatsapp b WHERE b.telefono = u.telefono) AS de_baja,

@@ -4,7 +4,7 @@ import { query, sql } from '@/lib/db';
 import { aplicarEstado, aplicarRespuesta } from '@/lib/campanas/trabajador';
 import { confChatWeb } from '@/lib/chat-web';
 import { notificarChat } from '@/lib/chat-push';
-import { ETIQUETA_RECHAZADO, ETIQUETA_VERIFICADO, pagoEnChatwoot } from '@/lib/cobro-wa';
+import { comprobanteEnChatwoot, ETIQUETA_RECHAZADO, ETIQUETA_VERIFICADO, pagoEnChatwoot } from '@/lib/cobro-wa';
 
 /**
  * Webhook de Chatwoot (Configuración → Integraciones → Webhooks), eventos "Mensaje creado", "Mensaje actualizado"
@@ -65,6 +65,11 @@ export async function POST(req: Request) {
       if (d) await aplicarEstado(d.id, d.estado, e.status, e.content_attributes?.external_error ?? null);
       await avisarChatWeb(e);
     } else if (e.event === 'message_created' && (e.message_type === 'incoming' || e.message_type === 0) && e.conversation?.id) {
+      // Foto o archivo con un pedido de pago pendiente: es el comprobante (ya no se libera solo; aviso al asesor)
+      const tel = e.conversation.meta?.sender?.phone_number?.replace(/\D/g, '');
+      if (tel && (e.attachments ?? []).some((a) => a.file_type === 'image' || a.file_type === 'file')) {
+        await comprobanteEnChatwoot(tel, e.conversation.id).catch((err) => console.error('[webhook chatwoot] comprobante', (err as Error).message));
+      }
       // Respuesta del contacto: se asigna a la última difusión que recibió en esa conversación (últimos 3 días)
       const [d] = await query<{ id: number }>(sql`
         SELECT id FROM bot_clima.campana_destinatarios

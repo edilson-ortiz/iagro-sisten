@@ -85,7 +85,7 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
         </div>
         <div className="flex flex-wrap gap-2">
           <MarcarPagado usuario={u} planes={planes} hoy={hoy} />
-          <EditarUsuario usuario={u} />
+          <EditarUsuario usuario={{ ...u, cortesia: extras?.cortesia ?? false }} />
           <EnlaceChat ruta={rutaChat(u.telefono)} />
           {urlChatwoot ? (
             <Button variant="outline" asChild>
@@ -112,8 +112,14 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
                 </span>
               </Dato>
             )}
-            <Dato label="Vence el">{fmtFecha(u.vence_el)}</Dato>
-            <Dato label="Días restantes"><DiasRestantes dias={u.dias_restantes} estado={u.estado} /></Dato>
+            {extras?.cortesia ? (
+              <Dato label="Plan"><span className="text-estado-pagado">Cortesía · gratis ilimitado</span></Dato>
+            ) : (
+              <>
+                <Dato label="Vence el">{fmtFecha(u.vence_el)}</Dato>
+                <Dato label="Días restantes"><DiasRestantes dias={u.dias_restantes} estado={u.estado} /></Dato>
+              </>
+            )}
             <Dato label="Registrado">{fmtFecha(u.fecha_registro)}</Dato>
             {tokens && (
               <Dato label="Tokens del ciclo">

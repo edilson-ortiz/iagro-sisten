@@ -49,6 +49,7 @@ const esquemaEdicion = z.object({
   zona: z.string().trim().max(120),
   notas: z.string().trim().max(2000),
   activo: z.boolean(),
+  cortesia: z.boolean().optional(),
 });
 
 export async function editarUsuario(entrada: z.input<typeof esquemaEdicion>): Promise<Resultado> {
@@ -61,6 +62,8 @@ export async function editarUsuario(entrada: z.input<typeof esquemaEdicion>): Pr
       UPDATE bot_clima.usuarios
          SET nombre = ${d.nombre || null}, zona = ${d.zona || null}, notas = ${d.notas || null}, activo = ${d.activo}
        WHERE id = ${d.id}`);
+    // Cortesía (gratis ilimitado): la función guarda/restaura el estado y el vencimiento anteriores
+    if (d.cortesia !== undefined) await query(sql`SELECT bot_clima.cambiar_cortesia(${d.id}::bigint, ${d.cortesia})`);
     await registrarLog('info', 'panel:usuarios', 'Usuario editado', { ...d, admin: sesion.usuario });
     revalidatePath('/panel/usuarios');
     revalidatePath(`/usuarios/${d.id}`);

@@ -8,10 +8,12 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { editarUsuario } from '@/app/panel/(app)/usuarios/actions';
 
-export function EditarUsuario({ usuario }: { usuario: { id: number; nombre: string | null; zona: string | null; notas: string | null; activo: boolean } }) {
+export function EditarUsuario({ usuario }: {
+  usuario: { id: number; nombre: string | null; zona: string | null; notas: string | null; activo: boolean; cortesia?: boolean };
+}) {
   const [abierto, setAbierto] = useState(false);
   const [pendiente, iniciar] = useTransition();
-  const [f, setF] = useState({ nombre: usuario.nombre ?? '', zona: usuario.zona ?? '', notas: usuario.notas ?? '', activo: usuario.activo });
+  const [f, setF] = useState({ nombre: usuario.nombre ?? '', zona: usuario.zona ?? '', notas: usuario.notas ?? '', activo: usuario.activo, cortesia: !!usuario.cortesia });
 
   function guardar() {
     iniciar(async () => {
@@ -46,6 +48,13 @@ export function EditarUsuario({ usuario }: { usuario: { id: number; nombre: stri
             <span className="text-sm">
               <span className="font-medium">Usuario activo</span>
               <span className="block text-muted-foreground">Si lo desactivas, no recibe alertas.</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3">
+            <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={f.cortesia} onChange={(e) => setF({ ...f, cortesia: e.target.checked })} />
+            <span className="text-sm">
+              <span className="font-medium">Cortesía · gratis ilimitado</span>
+              <span className="block text-muted-foreground">Para promotores y amigos: todo el servicio sin pagar ni avisos de vencimiento. Al quitarla, vuelve a su plan anterior.</span>
             </span>
           </label>
         </div>

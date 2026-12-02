@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
 import { cicloDifusiones } from '@/lib/campanas/trabajador';
+import { revisarPedidos } from '@/lib/cobro-wa';
 
 /**
  * Lo llama el propio panel cada 15 s (src/instrumentation.ts) con un token que solo existe en este proceso.
- * Envía las difusiones pendientes y actualiza sus estados.
+ * Envía las difusiones pendientes y actualiza sus estados; una vez por minuto, recuerda o libera los pedidos
+ * de pago sin pagar del bot de WhatsApp.
  */
 let corriendo = false;
+let ultimaRevisionPedidos = 0;
+
+async function pedidosCadaMinuto() {
+  if (Date.now() - ultimaRevisionPedidos < 60_000) return;
+  ultimaRevisionPedidos = Date.now();
+  try { await revisarPedidos(); } catch (err) { console.error('[cobro] revisar pedidos', (err as Error).message); }
+}
 
 export async function POST(req: Request) {
   const token = process.env.TRABAJADOR_TOKEN;
@@ -13,6 +22,7 @@ export async function POST(req: Request) {
   if (corriendo) return NextResponse.json({ ocupado: true });
   corriendo = true;
   try {
+    await pedidosCadaMinuto();
     return NextResponse.json(await cicloDifusiones() ?? { ocupado: true });
   } catch (err) {
     console.error('[difusiones] ciclo', (err as Error).message);
