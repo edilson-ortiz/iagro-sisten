@@ -140,32 +140,6 @@ export async function guardarPlan(entrada: z.input<typeof esquemaPlan>): Promise
   }
 }
 
-/**
- * QR de pago de un plan (lo manda el bot de WhatsApp al elegir el plan). Se guarda en la base como PNG
- * (máx. 1000 px de lado: un QR se lee perfecto y pesa poco).
- */
-export async function subirQrPlan(formulario: FormData): Promise<Resultado> {
-  const sesion = await requerirSesion();
-  const id = Number(formulario.get('id'));
-  const archivo = formulario.get('qr');
-  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'Plan inválido.' };
-  if (!(archivo instanceof File) || !archivo.size) return { ok: false, error: 'Elige la imagen del QR.' };
-  // WhatsApp manda como imagen solo JPG o PNG (un WebP llegaría como sticker)
-  const tipo = archivo.type === 'image/jpg' ? 'image/jpeg' : archivo.type;
-  if (tipo !== 'image/png' && tipo !== 'image/jpeg') return { ok: false, error: 'El QR tiene que ser una imagen PNG o JPG.' };
-  if (archivo.size > 3 * 1024 * 1024) return { ok: false, error: 'La imagen es muy grande (máximo 3 MB).' };
-  try {
-    // Se guarda tal cual: un QR ya es una imagen chica y así no depende de procesar la imagen en el servidor
-    const datos = Buffer.from(await archivo.arrayBuffer());
-    await query(sql`UPDATE bot_clima.planes SET qr = ${datos}, qr_tipo = ${tipo} WHERE id = ${id}`);
-    await registrarLog('info', 'panel:planes', 'QR de pago cargado', { id, kb: Math.round(datos.length / 1024), admin: sesion.usuario });
-    revalidatePath('/panel/configuracion');
-    return { ok: true, mensaje: 'QR guardado. El bot lo enviará al elegir este plan.' };
-  } catch (err) {
-    return { ok: false, error: `No se pudo guardar el QR: ${(err as Error).message}` };
-  }
-}
-
 export async function quitarQrPlan(id: number): Promise<Resultado> {
   const sesion = await requerirSesion();
   if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'Plan inválido.' };

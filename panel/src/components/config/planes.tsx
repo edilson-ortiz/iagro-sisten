@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { guardarPlan, quitarQrPlan, subirQrPlan } from '@/app/panel/(app)/configuracion/actions';
+import { guardarPlan, quitarQrPlan } from '@/app/panel/(app)/configuracion/actions';
 import type { PlanFila } from '@/lib/datos-config';
 import { fmtMonto } from '@/lib/utils';
 
@@ -20,6 +20,33 @@ const vacio: Form = { nombre: '', descripcion: '', dias: '30', monto: '0', moned
 
 const urlQr = (id: number, version?: string) => `/panel/api/whatsapp/qr/${id}?v=${version ?? ''}`;
 
+/**
+ * Achica la imagen en el navegador antes de subirla (las fotos del celular pesan varios MB):
+ * máx. 1000 px de lado, JPG de buena calidad sobre fondo blanco. Un QR se sigue leyendo perfecto.
+ */
+async function achicar(archivo: File): Promise<Blob> {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, mal) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => mal(new Error('No se pudo leer la imagen'));
+      i.src = url;
+    });
+    const escala = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.round(img.naturalWidth * escala);
+    lienzo.height = Math.round(img.naturalHeight * escala);
+    const ctx = lienzo.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    return await new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo preparar la imagen'))), 'image/jpeg', 0.92));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function Planes({ planes }: { planes: PlanFila[] }) {
   const [form, setForm] = useState<Form | null>(null);
   const [pendiente, iniciar] = useTransition();
@@ -27,15 +54,15 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
 
   function subirQr(archivo: File | undefined) {
     if (!form?.id || !archivo) return;
-    const datos = new FormData();
-    datos.set('id', String(form.id));
-    datos.set('qr', archivo);
     iniciar(async () => {
       try {
-        const r = await subirQrPlan(datos);
-        if (r.ok) { toast.success(r.mensaje); setForm({ ...form, tiene_qr: true, version: String(Date.now()) }); } else toast.error(r.error);
+        const datos = new FormData();
+        datos.set('qr', await achicar(archivo), 'qr.jpg');
+        const res = await fetch(`/panel/api/planes/${form.id}/qr`, { method: 'POST', body: datos });
+        const r = (await res.json().catch(() => ({ ok: false, error: `El servidor respondió ${res.status}` }))) as { ok: boolean; mensaje?: string; error?: string };
+        if (r.ok) { toast.success(r.mensaje ?? 'QR guardado.'); setForm({ ...form, tiene_qr: true, version: String(Date.now()) }); } else toast.error(r.error ?? 'No se pudo subir el QR.');
       } catch (e) {
-        toast.error(`No se pudo subir el QR: ${(e as Error).message}. Recarga la página (Ctrl + Shift + R) e intenta de nuevo.`);
+        toast.error(`No se pudo subir el QR: ${(e as Error).message}`);
       }
       if (archivoQr.current) archivoQr.current.value = '';
     });
