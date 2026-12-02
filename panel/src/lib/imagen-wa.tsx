@@ -21,7 +21,7 @@ export type Imagen = { datos: Buffer; tipo: string };
 // Inter en sus pesos (public/fuentes-og): la fuente que trae next/og solo tiene peso normal
 type Fuente = { name: string; data: Buffer; weight: 400 | 500 | 600 | 700; style: 'normal' | 'italic' };
 let fuentes: Promise<Fuente[]> | null = null;
-function cargarFuentes() {
+export function cargarFuentes() {
   fuentes ??= Promise.all(([
     ['inter-400.ttf', 400, 'normal'], ['inter-600.ttf', 600, 'normal'], ['inter-700.ttf', 700, 'normal'], ['inter-500-italica.ttf', 500, 'italic'],
   ] as const).map(async ([archivo, weight, style]) => ({
@@ -47,6 +47,11 @@ async function dibujar(p: ParamsImagen): Promise<Imagen> {
     <ImagenTarjeta dias={dias} ahora={ahora} lugar={p.lugar || 'Tu ubicación'} general={general} lat={lat} lon={lon} mosaico={mosaico} />,
     { width: ANCHO, height: ALTO, fonts: letras },
   ).arrayBuffer());
+  return aJpeg(png);
+}
+
+/** PNG de next/og → JPEG optimizado (si sharp no está, se queda en PNG) */
+export async function aJpeg(png: Buffer): Promise<Imagen> {
   try {
     const sharp = (await import('sharp')).default;
     const jpeg = await sharp(png).jpeg({ quality: 82, mozjpeg: true, progressive: true, chromaSubsampling: '4:4:4' }).toBuffer();

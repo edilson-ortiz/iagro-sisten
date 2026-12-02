@@ -110,6 +110,8 @@ const esquemaPlan = z.object({
   activo: z.boolean(),
   orden: z.coerce.number().int().min(0).max(1000),
   tokens_mes: z.preprocess((v) => (v === '' || v == null ? null : v), z.coerce.number().int().min(0, 'Tokens: mínimo 0').max(100000).nullable()),
+  destacado: z.boolean().default(false),
+  subtitulo: z.string().trim().max(60).default(''),
 });
 
 export async function guardarPlan(entrada: z.input<typeof esquemaPlan>): Promise<Resultado> {
@@ -121,11 +123,14 @@ export async function guardarPlan(entrada: z.input<typeof esquemaPlan>): Promise
     if (p.id) {
       await query(sql`UPDATE bot_clima.planes SET nombre = ${p.nombre}, descripcion = ${p.descripcion || null}, dias = ${p.dias},
                       monto = ${p.monto}, moneda = ${p.moneda}, activo = ${p.activo}, orden = ${p.orden},
-                      tokens_mes = ${p.tokens_mes} WHERE id = ${p.id}`);
+                      tokens_mes = ${p.tokens_mes}, destacado = ${p.destacado}, subtitulo = ${p.subtitulo || null} WHERE id = ${p.id}`);
     } else {
-      await query(sql`INSERT INTO bot_clima.planes (nombre, descripcion, dias, monto, moneda, activo, orden, tokens_mes)
-                      VALUES (${p.nombre}, ${p.descripcion || null}, ${p.dias}, ${p.monto}, ${p.moneda}, ${p.activo}, ${p.orden}, ${p.tokens_mes})`);
+      await query(sql`INSERT INTO bot_clima.planes (nombre, descripcion, dias, monto, moneda, activo, orden, tokens_mes, destacado, subtitulo)
+                      VALUES (${p.nombre}, ${p.descripcion || null}, ${p.dias}, ${p.monto}, ${p.moneda}, ${p.activo}, ${p.orden}, ${p.tokens_mes},
+                              ${p.destacado}, ${p.subtitulo || null})`);
     }
+    // Un solo plan "Recomendado"
+    if (p.destacado) await query(sql`UPDATE bot_clima.planes SET destacado = false WHERE destacado AND nombre <> ${p.nombre}`);
     await registrarLog('info', 'panel:planes', p.id ? 'Plan editado' : 'Plan creado', { ...p, admin: sesion.usuario });
     revalidatePath('/panel/configuracion');
     revalidatePath('/panel/usuarios');
@@ -133,4 +138,41 @@ export async function guardarPlan(entrada: z.input<typeof esquemaPlan>): Promise
   } catch (err) {
     return { ok: false, error: `No se pudo guardar el plan: ${(err as Error).message}` };
   }
+}
+
+/**
+ * QR de pago de un plan (lo manda el bot de WhatsApp al elegir el plan). Se guarda en la base como PNG
+ * (máx. 1000 px de lado: un QR se lee perfecto y pesa poco).
+ */
+export async function subirQrPlan(formulario: FormData): Promise<Resultado> {
+  const sesion = await requerirSesion();
+  const id = Number(formulario.get('id'));
+  const archivo = formulario.get('qr');
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'Plan inválido.' };
+  if (!(archivo instanceof File) || !archivo.size) return { ok: false, error: 'Elige la imagen del QR.' };
+  if (!/^image\/(png|jpe?g|webp)$/.test(archivo.type)) return { ok: false, error: 'El QR tiene que ser una imagen PNG, JPG o WebP.' };
+  if (archivo.size > 5 * 1024 * 1024) return { ok: false, error: 'La imagen es muy grande (máximo 5 MB).' };
+  try {
+    const sharp = (await import('sharp')).default;
+    const png = await sharp(Buffer.from(await archivo.arrayBuffer()))
+      .resize(1000, 1000, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    await query(sql`UPDATE bot_clima.planes SET qr = ${png}, qr_tipo = 'image/png' WHERE id = ${id}`);
+    await registrarLog('info', 'panel:planes', 'QR de pago cargado', { id, kb: Math.round(png.length / 1024), admin: sesion.usuario });
+    revalidatePath('/panel/configuracion');
+    return { ok: true, mensaje: 'QR guardado. El bot lo enviará al elegir este plan.' };
+  } catch (err) {
+    return { ok: false, error: `No se pudo guardar el QR: ${(err as Error).message}` };
+  }
+}
+
+export async function quitarQrPlan(id: number): Promise<Resultado> {
+  const sesion = await requerirSesion();
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'Plan inválido.' };
+  await query(sql`UPDATE bot_clima.planes SET qr = NULL, qr_tipo = NULL WHERE id = ${id}`);
+  await registrarLog('info', 'panel:planes', 'QR de pago quitado', { id, admin: sesion.usuario });
+  revalidatePath('/panel/configuracion');
+  return { ok: true, mensaje: 'QR quitado.' };
 }

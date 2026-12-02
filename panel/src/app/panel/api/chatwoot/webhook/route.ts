@@ -4,12 +4,15 @@ import { query, sql } from '@/lib/db';
 import { aplicarEstado, aplicarRespuesta } from '@/lib/campanas/trabajador';
 import { confChatWeb } from '@/lib/chat-web';
 import { notificarChat } from '@/lib/chat-push';
+import { ETIQUETA_RECHAZADO, ETIQUETA_VERIFICADO, pagoEnChatwoot } from '@/lib/cobro-wa';
 
 /**
- * Webhook de Chatwoot (Configuración → Integraciones → Webhooks), eventos "Mensaje creado" y "Mensaje actualizado".
+ * Webhook de Chatwoot (Configuración → Integraciones → Webhooks), eventos "Mensaje creado", "Mensaje actualizado"
+ * y "Conversación actualizada".
  * URL: https://<sitio>/panel/api/chatwoot/webhook?token=<chatwoot_webhook_token>
  * Actualiza al instante el estado de las difusiones (entregado / leído / falló) y quién respondió,
- * y avisa por notificación push al cliente del chat web cuando el bot o un agente le responde.
+ * avisa por notificación push al cliente del chat web cuando el bot o un agente le responde, y activa el plan
+ * cuando un asesor pone la etiqueta pago_verificado (o rechaza con pago_rechazado).
  */
 type Evento = {
   event?: string; id?: number; message_type?: string | number; status?: string; private?: boolean;
@@ -42,6 +45,15 @@ export async function POST(req: Request) {
   }
   let e: Evento;
   try { e = await req.json(); } catch { return NextResponse.json({ ok: true }); }
+
+  // Conversación actualizada (webhook o automatización): el asesor puso pago_verificado / pago_rechazado
+  if (e.event === 'conversation_updated' || String(e.event ?? '').startsWith('automation_event.')) {
+    const conv = e as Parameters<typeof pagoEnChatwoot>[0];
+    if ((conv.labels ?? []).some((x) => [ETIQUETA_VERIFICADO, ETIQUETA_RECHAZADO].includes(String(x).toLowerCase()))) {
+      try { await pagoEnChatwoot(conv); } catch (err) { console.error('[webhook chatwoot] pago', (err as Error).message); }
+    }
+    return NextResponse.json({ ok: true });
+  }
   if (e.private || (e.event !== 'message_created' && e.event !== 'message_updated')) return NextResponse.json({ ok: true });
 
   try {

@@ -27,6 +27,10 @@ export async function marcarPagado(entrada: z.input<typeof esquemaPago>): Promis
     const [pago] = await query<{ vence_nuevo: string; vence_anterior: string }>(sql`
       SELECT vence_nuevo, vence_anterior FROM bot_clima.registrar_pago(
         ${d.usuarioId}::bigint, ${d.planId}::bigint, ${d.monto}::numeric, ${d.dias}::int, ${sesion.adminId}::bigint, ${d.nota || null}::text)`);
+    await query(sql`
+      UPDATE bot_clima.pagos_pedidos SET estado = 'pagado', resuelto_el = now(), nota = 'Registrado en el panel'
+       WHERE estado = 'pendiente' AND telefono = (SELECT telefono FROM bot_clima.usuarios WHERE id = ${d.usuarioId})`);
+    await query(sql`UPDATE bot_clima.usuarios SET gracia_usadas = 0 WHERE id = ${d.usuarioId}`);
     await registrarLog('info', 'panel:pagos', 'Pago registrado', { ...d, admin: sesion.usuario, vence_nuevo: pago!.vence_nuevo });
     revalidatePath('/panel/usuarios');
     revalidatePath(`/usuarios/${d.usuarioId}`);

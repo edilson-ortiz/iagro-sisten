@@ -217,12 +217,19 @@ export async function extrasDeUsuario(id: number) {
   const [r] = await query<{
     alertas_nivel: 'todas' | 'fuertes'; codigo_referido: string | null; amigos: number; premios: number;
     invitado_por_id: number | null; invitado_por: string | null; de_baja: boolean;
+    pedido_plan: string | null; pedido_monto: number | null; pedido_el: string | null;
   }>(sql`
     SELECT u.alertas_nivel, u.codigo_referido, u.referidos_premiados AS premios,
            (SELECT count(*) FROM bot_clima.usuarios x WHERE x.referido_por = u.id)::int AS amigos,
            u.referido_por AS invitado_por_id, p.nombre AS invitado_por,
-           EXISTS (SELECT 1 FROM bot_clima.bajas_whatsapp b WHERE b.telefono = u.telefono) AS de_baja
+           EXISTS (SELECT 1 FROM bot_clima.bajas_whatsapp b WHERE b.telefono = u.telefono) AS de_baja,
+           pp.plan AS pedido_plan, pp.monto AS pedido_monto, pp.creado_el AS pedido_el
       FROM bot_clima.usuarios u
+      LEFT JOIN LATERAL (
+        SELECT pl.nombre AS plan, pe.monto, pe.creado_el FROM bot_clima.pagos_pedidos pe
+          LEFT JOIN bot_clima.planes pl ON pl.id = pe.plan_id
+         WHERE pe.telefono = u.telefono AND pe.estado = 'pendiente' ORDER BY pe.creado_el DESC LIMIT 1
+      ) pp ON true
       LEFT JOIN bot_clima.usuarios p ON p.id = u.referido_por
      WHERE u.id = ${id}`);
   return r ?? null;

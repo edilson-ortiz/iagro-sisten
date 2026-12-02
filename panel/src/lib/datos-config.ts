@@ -35,11 +35,13 @@ export async function leerConfig<T = unknown>(clave: string): Promise<T | null> 
 export type PlanFila = {
   id: number; nombre: string; descripcion: string | null; dias: number; monto: number; moneda: string;
   activo: boolean; orden: number; pagos: number; tokens_mes: number | null;
+  destacado: boolean; subtitulo: string | null; tiene_qr: boolean; version: string;
 };
 
 export async function listarPlanes() {
   return query<PlanFila>(sql`
     SELECT p.id, p.nombre, p.descripcion, p.dias, p.monto, p.moneda, p.activo, p.orden, p.tokens_mes,
+           p.destacado, p.subtitulo, p.qr IS NOT NULL AS tiene_qr, extract(epoch FROM p.updated_at)::bigint::text AS version,
            (SELECT count(*) FROM bot_clima.pagos x WHERE x.plan_id = p.id) AS pagos
     FROM bot_clima.planes p ORDER BY p.activo DESC, p.orden, p.id`);
 }

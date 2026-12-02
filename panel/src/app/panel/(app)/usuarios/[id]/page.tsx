@@ -104,6 +104,14 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
           <CardHeader><CardTitle>Suscripción</CardTitle></CardHeader>
           <CardContent className="divide-y">
             <Dato label="Estado"><EstadoBadge estado={u.estado} activo={u.activo} /></Dato>
+            {extras?.pedido_plan && (
+              <Dato label="Pago pendiente">
+                <span className="text-estado-aviso">{extras.pedido_plan} · {fmtMonto(extras.pedido_monto ?? 0)}</span>
+                <span className="block text-xs font-normal text-muted-foreground">
+                  Lo pidió por WhatsApp el {fmtFechaHora(extras.pedido_el)} · el asesor lo verifica en Chatwoot (etiqueta pago_verificado)
+                </span>
+              </Dato>
+            )}
             <Dato label="Vence el">{fmtFecha(u.vence_el)}</Dato>
             <Dato label="Días restantes"><DiasRestantes dias={u.dias_restantes} estado={u.estado} /></Dato>
             <Dato label="Registrado">{fmtFecha(u.fecha_registro)}</Dato>

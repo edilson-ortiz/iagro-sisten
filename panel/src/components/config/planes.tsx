@@ -1,23 +1,49 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { Loader2Icon, PencilIcon, PlusIcon } from 'lucide-react';
+import { useRef, useState, useTransition } from 'react';
+import { Loader2Icon, PencilIcon, PlusIcon, QrCodeIcon, StarIcon, TrashIcon, UploadIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input, Label } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { guardarPlan } from '@/app/panel/(app)/configuracion/actions';
+import { guardarPlan, quitarQrPlan, subirQrPlan } from '@/app/panel/(app)/configuracion/actions';
 import type { PlanFila } from '@/lib/datos-config';
 import { fmtMonto } from '@/lib/utils';
 
-type Form = { id?: number; nombre: string; descripcion: string; dias: string; monto: string; moneda: string; activo: boolean; orden: string; tokens_mes: string };
-const vacio: Form = { nombre: '', descripcion: '', dias: '30', monto: '0', moneda: 'BOB', activo: true, orden: '0', tokens_mes: '' };
+type Form = {
+  id?: number; nombre: string; descripcion: string; dias: string; monto: string; moneda: string; activo: boolean; orden: string; tokens_mes: string;
+  destacado: boolean; subtitulo: string; tiene_qr?: boolean; version?: string;
+};
+const vacio: Form = { nombre: '', descripcion: '', dias: '30', monto: '0', moneda: 'BOB', activo: true, orden: '0', tokens_mes: '', destacado: false, subtitulo: '' };
+
+const urlQr = (id: number, version?: string) => `/panel/api/whatsapp/qr/${id}?v=${version ?? ''}`;
 
 export function Planes({ planes }: { planes: PlanFila[] }) {
   const [form, setForm] = useState<Form | null>(null);
   const [pendiente, iniciar] = useTransition();
+  const archivoQr = useRef<HTMLInputElement>(null);
+
+  function subirQr(archivo: File | undefined) {
+    if (!form?.id || !archivo) return;
+    const datos = new FormData();
+    datos.set('id', String(form.id));
+    datos.set('qr', archivo);
+    iniciar(async () => {
+      const r = await subirQrPlan(datos);
+      if (r.ok) { toast.success(r.mensaje); setForm({ ...form, tiene_qr: true, version: String(Date.now()) }); } else toast.error(r.error);
+      if (archivoQr.current) archivoQr.current.value = '';
+    });
+  }
+
+  function quitarQr() {
+    if (!form?.id) return;
+    iniciar(async () => {
+      const r = await quitarQrPlan(form.id!);
+      if (r.ok) { toast.success(r.mensaje); setForm({ ...form, tiene_qr: false }); } else toast.error(r.error);
+    });
+  }
 
   function guardar() {
     if (!form) return;
@@ -35,16 +61,27 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-medium">{p.nombre}</p>
+                {p.subtitulo && <p className="text-xs font-medium text-primary">{p.subtitulo}</p>}
                 {p.descripcion && <p className="text-xs text-muted-foreground">{p.descripcion}</p>}
               </div>
-              {!p.activo && <Badge variant="neutro">Inactivo</Badge>}
+              <div className="flex flex-col items-end gap-1">
+                {p.destacado && <Badge variant="pagado"><StarIcon className="size-3" /> Recomendado</Badge>}
+                {!p.activo && <Badge variant="neutro">Inactivo</Badge>}
+              </div>
             </div>
             <p className="text-2xl font-semibold tabular-nums">{fmtMonto(p.monto, p.moneda)}</p>
             <p className="text-sm text-muted-foreground">{p.tokens_mes != null ? `${p.tokens_mes} tokens/mes` : 'Tokens: límite general'}</p>
             <p className="text-sm text-muted-foreground">{p.dias} días · {p.pagos} pago{p.pagos === 1 ? '' : 's'} registrado{p.pagos === 1 ? '' : 's'}</p>
+            {p.activo && p.monto > 0 && (
+              p.tiene_qr
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <div className="flex items-center gap-2 text-sm text-estado-pagado"><img src={urlQr(p.id, p.version)} alt="" className="size-10 rounded border bg-white" /> QR de pago cargado</div>
+                : <p className="flex items-center gap-1.5 text-sm text-estado-aviso"><QrCodeIcon className="size-4" /> Falta el QR de pago</p>
+            )}
             <Button variant="outline" size="sm" className="mt-auto self-start" onClick={() => setForm({
               id: p.id, nombre: p.nombre, descripcion: p.descripcion ?? '', dias: String(p.dias), monto: String(p.monto),
               moneda: p.moneda, activo: p.activo, orden: String(p.orden), tokens_mes: p.tokens_mes != null ? String(p.tokens_mes) : '',
+              destacado: p.destacado, subtitulo: p.subtitulo ?? '', tiene_qr: p.tiene_qr, version: p.version,
             })}>
               <PencilIcon /> Editar
             </Button>
@@ -69,6 +106,11 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
               <div className="grid gap-2">
                 <Label htmlFor="p-nombre">Nombre</Label>
                 <Input id="p-nombre" value={form.nombre} placeholder="Ej: Mensual, Trimestral" onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="p-sub">Subtítulo en la imagen de planes (opcional)</Label>
+                <Input id="p-sub" maxLength={60} value={form.subtitulo} placeholder="Ej: Toda tu campaña" onChange={(e) => setForm({ ...form, subtitulo: e.target.value })} />
+                <p className="text-xs text-muted-foreground">Botón en WhatsApp: «{`${form.nombre || 'Nombre'} · ${form.monto || 0} Bs`.slice(0, 20)}» (máx. 20 caracteres: usa un nombre corto).</p>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="p-desc">Descripción (opcional)</Label>
@@ -99,6 +141,32 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
                   <p className="text-xs text-muted-foreground">Los inactivos no aparecen al marcar un pago.</p>
                 </div>
                 <Switch checked={form.activo} onChange={(v) => setForm({ ...form, activo: v })} label="Plan activo" />
+              </div>
+              <div className="flex items-center justify-between rounded-lg border p-3">
+                <div>
+                  <p className="text-sm font-medium">Recomendado</p>
+                  <p className="text-xs text-muted-foreground">Se resalta en la imagen de planes del bot. Solo uno.</p>
+                </div>
+                <Switch checked={form.destacado} onChange={(v) => setForm({ ...form, destacado: v })} label="Recomendado" />
+              </div>
+              <div className="grid gap-2 rounded-lg border p-3">
+                <p className="text-sm font-medium">QR de pago</p>
+                {form.id ? (
+                  <div className="flex items-center gap-3">
+                    {form.tiene_qr
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={urlQr(form.id, form.version)} alt="QR del plan" className="size-24 rounded border bg-white object-contain" />
+                      : <div className="flex size-24 items-center justify-center rounded border border-dashed text-muted-foreground"><QrCodeIcon className="size-8" /></div>}
+                    <div className="grid gap-2">
+                      <input ref={archivoQr} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => subirQr(e.target.files?.[0])} />
+                      <Button variant="outline" size="sm" disabled={pendiente} onClick={() => archivoQr.current?.click()}>
+                        <UploadIcon /> {form.tiene_qr ? 'Cambiar QR' : 'Subir QR'}
+                      </Button>
+                      {form.tiene_qr && <Button variant="ghost" size="sm" disabled={pendiente} onClick={quitarQr}><TrashIcon /> Quitar</Button>}
+                      <p className="text-xs text-muted-foreground">El bot lo envía cuando el cliente elige este plan.</p>
+                    </div>
+                  </div>
+                ) : <p className="text-xs text-muted-foreground">Guarda el plan primero y después sube su QR.</p>}
               </div>
             </div>
           )}
