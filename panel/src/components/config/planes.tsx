@@ -31,8 +31,12 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
     datos.set('id', String(form.id));
     datos.set('qr', archivo);
     iniciar(async () => {
-      const r = await subirQrPlan(datos);
-      if (r.ok) { toast.success(r.mensaje); setForm({ ...form, tiene_qr: true, version: String(Date.now()) }); } else toast.error(r.error);
+      try {
+        const r = await subirQrPlan(datos);
+        if (r.ok) { toast.success(r.mensaje); setForm({ ...form, tiene_qr: true, version: String(Date.now()) }); } else toast.error(r.error);
+      } catch (e) {
+        toast.error(`No se pudo subir el QR: ${(e as Error).message}. Recarga la página (Ctrl + Shift + R) e intenta de nuevo.`);
+      }
       if (archivoQr.current) archivoQr.current.value = '';
     });
   }
@@ -40,16 +44,24 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
   function quitarQr() {
     if (!form?.id) return;
     iniciar(async () => {
-      const r = await quitarQrPlan(form.id!);
-      if (r.ok) { toast.success(r.mensaje); setForm({ ...form, tiene_qr: false }); } else toast.error(r.error);
+      try {
+        const r = await quitarQrPlan(form.id!);
+        if (r.ok) { toast.success(r.mensaje); setForm({ ...form, tiene_qr: false }); } else toast.error(r.error);
+      } catch (e) {
+        toast.error(`No se pudo quitar el QR: ${(e as Error).message}`);
+      }
     });
   }
 
   function guardar() {
     if (!form) return;
     iniciar(async () => {
-      const r = await guardarPlan({ ...form, dias: form.dias, monto: form.monto, orden: form.orden });
-      if (r.ok) { toast.success(r.mensaje); setForm(null); } else toast.error(r.error);
+      try {
+        const r = await guardarPlan({ ...form, dias: form.dias, monto: form.monto, orden: form.orden });
+        if (r.ok) { toast.success(r.mensaje); setForm(null); } else toast.error(r.error);
+      } catch (e) {
+        toast.error(`No se pudo guardar el plan: ${(e as Error).message}. Recarga la página (Ctrl + Shift + R) e intenta de nuevo.`);
+      }
     });
   }
 
@@ -158,7 +170,7 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
                       ? <img src={urlQr(form.id, form.version)} alt="QR del plan" className="size-24 rounded border bg-white object-contain" />
                       : <div className="flex size-24 items-center justify-center rounded border border-dashed text-muted-foreground"><QrCodeIcon className="size-8" /></div>}
                     <div className="grid gap-2">
-                      <input ref={archivoQr} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => subirQr(e.target.files?.[0])} />
+                      <input ref={archivoQr} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => subirQr(e.target.files?.[0])} />
                       <Button variant="outline" size="sm" disabled={pendiente} onClick={() => archivoQr.current?.click()}>
                         <UploadIcon /> {form.tiene_qr ? 'Cambiar QR' : 'Subir QR'}
                       </Button>

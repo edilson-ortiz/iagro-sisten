@@ -150,17 +150,15 @@ export async function subirQrPlan(formulario: FormData): Promise<Resultado> {
   const archivo = formulario.get('qr');
   if (!Number.isInteger(id) || id <= 0) return { ok: false, error: 'Plan inválido.' };
   if (!(archivo instanceof File) || !archivo.size) return { ok: false, error: 'Elige la imagen del QR.' };
-  if (!/^image\/(png|jpe?g|webp)$/.test(archivo.type)) return { ok: false, error: 'El QR tiene que ser una imagen PNG, JPG o WebP.' };
-  if (archivo.size > 5 * 1024 * 1024) return { ok: false, error: 'La imagen es muy grande (máximo 5 MB).' };
+  // WhatsApp manda como imagen solo JPG o PNG (un WebP llegaría como sticker)
+  const tipo = archivo.type === 'image/jpg' ? 'image/jpeg' : archivo.type;
+  if (tipo !== 'image/png' && tipo !== 'image/jpeg') return { ok: false, error: 'El QR tiene que ser una imagen PNG o JPG.' };
+  if (archivo.size > 3 * 1024 * 1024) return { ok: false, error: 'La imagen es muy grande (máximo 3 MB).' };
   try {
-    const sharp = (await import('sharp')).default;
-    const png = await sharp(Buffer.from(await archivo.arrayBuffer()))
-      .resize(1000, 1000, { fit: 'inside', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' })
-      .png({ compressionLevel: 9 })
-      .toBuffer();
-    await query(sql`UPDATE bot_clima.planes SET qr = ${png}, qr_tipo = 'image/png' WHERE id = ${id}`);
-    await registrarLog('info', 'panel:planes', 'QR de pago cargado', { id, kb: Math.round(png.length / 1024), admin: sesion.usuario });
+    // Se guarda tal cual: un QR ya es una imagen chica y así no depende de procesar la imagen en el servidor
+    const datos = Buffer.from(await archivo.arrayBuffer());
+    await query(sql`UPDATE bot_clima.planes SET qr = ${datos}, qr_tipo = ${tipo} WHERE id = ${id}`);
+    await registrarLog('info', 'panel:planes', 'QR de pago cargado', { id, kb: Math.round(datos.length / 1024), admin: sesion.usuario });
     revalidatePath('/panel/configuracion');
     return { ok: true, mensaje: 'QR guardado. El bot lo enviará al elegir este plan.' };
   } catch (err) {
