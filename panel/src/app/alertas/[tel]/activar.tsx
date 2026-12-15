@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import s from './alertas.module.css';
 
 /**
@@ -15,7 +15,7 @@ type Props = {
   titulo: string; texto: string; boton: string; botones: string[]; whatsapp: string; volver: boolean;
 };
 
-type Estado = 'cargando' | 'inicio' | 'activando' | 'listo' | 'bloqueado' | 'chrome' | 'iphone' | 'error';
+type Estado = 'cargando' | 'inicio' | 'activando' | 'listo' | 'yaActiva' | 'probando' | 'bloqueado' | 'chrome' | 'iphone' | 'error';
 
 const aBytes = (b64: string) => {
   const relleno = '='.repeat((4 - (b64.length % 4)) % 4);
@@ -60,6 +60,7 @@ export function Activar(p: Props) {
   const [estado, setEstado] = useState<Estado>('cargando');
   const [error, setError] = useState('');
   const [android, setAndroid] = useState(false);
+  const suscripcion = useRef<PushSubscription | null>(null);
 
   // Qué puede hacer este navegador
   useEffect(() => {
@@ -75,13 +76,14 @@ export function Activar(p: Props) {
     if (!soporta || dentroDeApp) return setEstado(/Android/i.test(ua) ? 'chrome' : 'error');
     if (Notification.permission === 'denied') return setEstado('bloqueado');
 
-    // Ya las tenía: se vuelve a guardar (por si cambió de número o se borró) sin repetir la bienvenida
+    // Ya las tenía en este celular: se vuelve a guardar (por si se borró) y se ofrece una prueba
     if (Notification.permission === 'granted') {
       navigator.serviceWorker.getRegistration('/alertas/').then(async (reg) => {
         const sub = await reg?.pushManager.getSubscription();
         if (sub) {
+          suscripcion.current = sub;
           await guardar(sub, false).catch(() => {});
-          setEstado('listo');
+          setEstado('yaActiva');
         } else {
           setEstado('inicio');
         }
@@ -113,17 +115,31 @@ export function Activar(p: Props) {
       await navigator.serviceWorker.ready;
       const sub = (await reg.pushManager.getSubscription())
         ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(p.clave) });
-      await guardar(sub, true);
+      await guardar(sub, true);     // el servidor manda la notificación de prueba antes de responder
       setEstado('listo');
-      // De vuelta a WhatsApp con el texto listo (el cliente solo toca enviar)
-      if (p.volver) setTimeout(() => abrirWhatsapp(p.whatsapp), 1200);
+      // De vuelta a WhatsApp con "Ver pronóstico" escrito (el cliente solo toca enviar)
+      if (p.volver) setTimeout(() => abrirWhatsapp(p.whatsapp), 700);
     } catch (err) {
       setError((err as Error).message || 'No se pudo activar.');
       setEstado('error');
     }
   }
 
-  const listo = estado === 'listo';
+  /** Ya activas: manda otra vez la notificación de prueba y vuelve a WhatsApp */
+  async function probar() {
+    if (!suscripcion.current) return;
+    setEstado('probando');
+    try {
+      await guardar(suscripcion.current, true);
+      setEstado('listo');
+      if (p.volver) setTimeout(() => abrirWhatsapp(p.whatsapp), 700);
+    } catch (err) {
+      setError((err as Error).message || 'No se pudo enviar la prueba.');
+      setEstado('error');
+    }
+  }
+
+  const listo = estado === 'listo' || estado === 'yaActiva' || estado === 'probando';
 
   return (
     <section className={s.tarjeta}>
@@ -147,7 +163,16 @@ export function Activar(p: Props) {
         )}
       </div>
 
-      {listo ? (
+      {estado === 'yaActiva' || estado === 'probando' ? (
+        <>
+          <h1 className={s.titulo}>{p.nombre ? `${p.nombre}, ya` : 'Ya'} tienes las alertas activas</h1>
+          <p className={s.texto}>Te avisamos en este celular cuando se venga lluvia fuerte a {p.lugar}.</p>
+          <button type="button" className={s.boton} onClick={probar} disabled={estado === 'probando'}>
+            {estado === 'probando' ? 'Enviando…' : '🔔 Enviarme una notificación de prueba'}
+          </button>
+          <p className={s.pie}><button type="button" className={s.enlace} onClick={() => abrirWhatsapp(p.whatsapp)}>Volver a WhatsApp</button></p>
+        </>
+      ) : listo ? (
         <>
           <h1 className={s.titulo}>¡Listo{p.nombre ? `, ${p.nombre}` : ''}! Ya estás protegido</h1>
           <p className={s.texto}>Te enviamos una notificación de prueba. Cuando se venga lluvia fuerte a {p.lugar}, te avisamos aquí, con sonido.</p>

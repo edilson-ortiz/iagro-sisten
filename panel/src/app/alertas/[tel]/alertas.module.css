@@ -187,6 +187,10 @@
 .confianza li::before { content: '✓ '; color: var(--verde-claro); font-weight: 700; }
 
 .pie { margin: 14px 0 0; font-size: 0.85rem; color: var(--suave); }
+.enlace {
+  min-height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer;
+  color: var(--verde-claro); font: 600 1rem var(--f-texto), system-ui, sans-serif; text-decoration: underline;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .lluvia, .onda { display: none; }
