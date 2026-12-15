@@ -44,7 +44,7 @@ const LIMITES: Record<string, [number, number]> = {
 const LARGO: Record<string, number> = {
   notif_invitar_boton: 20, notif_invitar_texto: 1000, notif_boton1_titulo: 25, notif_boton2_titulo: 25,
   notif_boton1_texto: 200, notif_boton2_texto: 200, notif_toque_texto: 200, notif_pagina_titulo: 80,
-  notif_pagina_boton: 30, notif_bienvenida_titulo: 60, notif_bienvenida_texto: 240,
+  notif_pagina_boton: 30, notif_bienvenida_titulo: 60, notif_bienvenida_texto: 240, notif_botonera: 600,
 };
 
 /** Guarda varias claves de configuración a la vez (un grupo del formulario) */
