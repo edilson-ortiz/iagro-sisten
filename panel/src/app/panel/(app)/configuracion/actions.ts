@@ -29,6 +29,22 @@ const LIMITES: Record<string, [number, number]> = {
   chatwoot_account_id: [1, 1e9],
   chatwoot_inbox_id: [0, 1e9],
   chatwoot_web_inbox_id: [0, 1e9],
+  notif_invitar_minutos: [1, 1380],
+  notif_invitar_max: [1, 10],
+  notif_invitar_reintento_dias: [0, 365],
+  notif_lluvia_mm: [0, 500],
+  notif_lluvia_prob: [0, 100],
+  notif_calor_c: [20, 50],
+  notif_helada_c: [-15, 15],
+  notif_viento_kmh: [10, 200],
+  notif_max_por_dia: [1, 5],
+};
+
+// Largo máximo de textos que tienen límite (WhatsApp y Chrome)
+const LARGO: Record<string, number> = {
+  notif_invitar_boton: 20, notif_invitar_texto: 1000, notif_boton1_titulo: 25, notif_boton2_titulo: 25,
+  notif_boton1_texto: 200, notif_boton2_texto: 200, notif_toque_texto: 200, notif_pagina_titulo: 80,
+  notif_pagina_boton: 30, notif_bienvenida_titulo: 60, notif_bienvenida_texto: 240,
 };
 
 /** Guarda varias claves de configuración a la vez (un grupo del formulario) */
@@ -75,6 +91,9 @@ export async function guardarConfig(cambios: Record<string, string | boolean>): 
         const t = String(crudo);
         if (t.length > 4000) return { ok: false, error: `"${f.etiqueta}" es demasiado largo.` };
         if (clave === 'n8n_webhook_difusion' && t && !/^https?:\/\/\S+$/.test(t)) return { ok: false, error: 'La URL del webhook debe empezar con http:// o https://' };
+        if (LARGO[clave] && t.trim().length > LARGO[clave]) return { ok: false, error: `"${f.etiqueta}" puede tener como máximo ${LARGO[clave]} caracteres.` };
+        if (clave === 'notif_invitar_boton' && !t.trim()) return { ok: false, error: 'El botón de la invitación necesita un texto.' };
+        if (clave === 'notif_invitar_imagen_url' && t.trim() && !/^https:\/\/\S+$/.test(t.trim())) return { ok: false, error: 'La imagen debe ser una dirección que empiece con https://' };
         if (clave === 'whatsapp_numero' && !/^\d{10,15}$/.test(t.trim())) return { ok: false, error: 'El número de WhatsApp va con código de país y sin +, ej. 59176762207.' };
         valor = t.trim();
       }

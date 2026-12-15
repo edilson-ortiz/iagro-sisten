@@ -1,12 +1,21 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
-  BellRingIcon, ExternalLinkIcon, HistoryIcon, MegaphoneIcon, MessagesSquareIcon, MonitorIcon, SmartphoneIcon, UsersIcon,
+  BellRingIcon, CloudRainIcon, ExternalLinkIcon, FlaskConicalIcon, HistoryIcon, MegaphoneIcon, MessageCircleIcon,
+  MessagesSquareIcon, MonitorIcon, MousePointerClickIcon, SlidersHorizontalIcon, SmartphoneIcon, UsersIcon,
 } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
 import {
   contarDestinatarios, historialDifusionesPush, listarAppWeb, resumenAppWeb, type FiltroAppWeb,
 } from '@/lib/datos-app-web';
+import { listarConfig, type ConfigFila } from '@/lib/datos-config';
+import {
+  corridasNotif, historialNotif, resumenNotif, suscritosAlertas, tokenWhatsappGuardado,
+} from '@/lib/notificaciones';
+import { FormGrupo } from '@/components/config/form-grupo';
+import { ProbarNotificaciones } from '@/components/app-web/probar-notificaciones';
+import { TokenWhatsapp } from '@/components/app-web/token-whatsapp';
+import { QuitarAlertas } from '@/components/app-web/quitar-alertas';
 import { rutaChat } from '@/lib/chat-web';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -19,43 +28,212 @@ import { fmtFecha, fmtFechaHora, fmtRelativo, fmtTelefono } from '@/lib/utils';
 export const metadata: Metadata = { title: 'App y notificaciones' };
 
 const PLATAFORMA: Record<string, string> = { android: 'Android', ios: 'iPhone', pc: 'Computadora' };
-const SEGMENTO: Record<string, string> = { avisos: 'Con notificaciones', instalada: 'App instalada', numero: 'Un número' };
+const SEGMENTO: Record<string, string> = { avisos: 'Con notificaciones', alertas: 'Con alertas', instalada: 'App instalada', numero: 'Un número' };
+const TIPO_ENVIO: Record<string, string> = { invitacion: 'Invitación WhatsApp', alerta: 'Alerta', bienvenida: 'Bienvenida', prueba: 'Prueba' };
+const ESTADO_PLAN: Record<string, string> = { prueba: 'Prueba', pagado: 'Pagado', vencido: 'Vencido', cortesia: 'Cortesía' };
 
 export default async function AppWebPage({ searchParams }: { searchParams: Promise<{ ver?: string; q?: string }> }) {
   await requerirSesion();
   const { ver, q } = await searchParams;
   const filtro: FiltroAppWeb = ver === 'instalada' || ver === 'avisos' ? ver : 'todos';
-  const [resumen, filas, destinatarios, historial] = await Promise.all([
+  const [resumen, filas, destinatarios, historial, notif, envios, corridas, suscritos, token, config] = await Promise.all([
     resumenAppWeb(), listarAppWeb(filtro, q ?? ''), contarDestinatarios(), historialDifusionesPush(),
+    resumenNotif(), historialNotif(), corridasNotif(), suscritosAlertas(), tokenWhatsappGuardado(), listarConfig(),
   ]);
+  const grupo = (g: string) => config.filter((f: ConfigFila) => f.grupo === g);
+  const botones = config.filter((f) => /^notif_boton\d_titulo$/.test(f.clave)).map((f) => String(f.valor ?? '').trim()).filter(Boolean);
 
   return (
     <>
       <Encabezado
         titulo="App y notificaciones"
-        descripcion="Clientes que usan el chat web: quién instaló la app, quién activó las notificaciones y difusiones por notificación."
+        descripcion="Alertas en el celular ligadas al número de cada cliente, el chat web y difusiones por notificación."
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard titulo="Abrieron el chat" valor={resumen.personas} detalle={`${resumen.activos_7d} en los últimos 7 días`} icon={UsersIcon} />
-        <StatCard titulo="Instalaron la app" valor={resumen.instaladas} icon={SmartphoneIcon} tono="pagado" href="/panel/app-web?ver=instalada" />
-        <StatCard titulo="Con notificaciones" valor={resumen.con_avisos} detalle={`${resumen.dispositivos} dispositivo(s)`} icon={BellRingIcon} tono="prueba" href="/panel/app-web?ver=avisos" />
-        <StatCard titulo="Difusiones enviadas" valor={resumen.difusiones} icon={MegaphoneIcon} tono="aviso" />
+      <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
+        {[['probar', 'Probar con mi número'], ['alertas', 'Clientes con alertas'], ['difusion', 'Enviar notificación'],
+          ['invitacion', 'Invitación'], ['reglas', 'Alertas automáticas'], ['textos', 'Botones y textos'], ['historial', 'Historial'], ['chat', 'Chat web']]
+          .map(([id, t]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-full border bg-card px-3 py-1.5 text-sm hover:bg-accent">{t}</a>)}
+      </nav>
+
+      {/* Embudo de las alertas: consultó → invitado → abrió la página → activó */}
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <StatCard titulo="Consultaron por WhatsApp" valor={notif.consultaron} icon={MessageCircleIcon} />
+        <StatCard titulo="Invitados" valor={notif.invitados} detalle={`${notif.invitaciones_7d} en 7 días`} icon={MegaphoneIcon} tono="aviso" />
+        <StatCard titulo="Abrieron la página" valor={notif.vieron} detalle={notif.invitados ? `${Math.round((notif.vieron / notif.invitados) * 100)} % de los invitados` : undefined} icon={MousePointerClickIcon} />
+        <StatCard titulo="Activaron las alertas" valor={notif.activaron} detalle={notif.vieron ? `${Math.round((notif.activaron / notif.vieron) * 100)} % de los que la abrieron` : `${notif.dispositivos} dispositivo(s)`} icon={BellRingIcon} tono="pagado" href="#alertas" />
+        <StatCard titulo="Alertas enviadas" valor={notif.alertas_7d} detalle={notif.fallos_7d ? `últimos 7 días · ${notif.fallos_7d} con error` : 'últimos 7 días'} icon={CloudRainIcon} tono="prueba" href="#historial" />
       </div>
 
-      <Card className="mb-6">
+      <Card id="probar" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><FlaskConicalIcon className="size-4" /> Probar con mi número</CardTitle>
+          <CardDescription>Recorre todo lo que vive el cliente, paso a paso, con tu propio celular. Las pruebas no cuentan para los límites.</CardDescription>
+        </CardHeader>
+        <CardContent><ProbarNotificaciones /></CardContent>
+      </Card>
+
+      <Card id="alertas" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><BellRingIcon className="size-4" /> Clientes con alertas activas</CardTitle>
+          <CardDescription>Activaron las alertas desde la página de la invitación. Sin ubicación registrada no reciben alertas de pronóstico.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {suscritos.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Todavía nadie activó las alertas. Prueba el recorrido con tu número (arriba).</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Cliente</TableHead>
+                    <TableHead>Plan</TableHead>
+                    <TableHead>Zona</TableHead>
+                    <TableHead>Activó</TableHead>
+                    <TableHead>Última alerta</TableHead>
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {suscritos.map((f) => (
+                    <TableRow key={f.telefono}>
+                      <TableCell>
+                        {f.usuario_id
+                          ? <Link href={`/panel/usuarios/${f.usuario_id}`} className="font-medium hover:underline">{f.nombre ?? 'Sin nombre'}</Link>
+                          : <span className="text-muted-foreground">No registrado</span>}
+                        <span className="block text-xs tabular-nums text-muted-foreground">{fmtTelefono(f.telefono)}{f.dispositivos > 1 ? ` · ${f.dispositivos} equipos` : ''}</span>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{f.estado ? ESTADO_PLAN[f.estado] ?? f.estado : '—'}</TableCell>
+                      <TableCell>{f.con_ubicacion ? (f.zona ?? 'Con ubicación') : <span className="text-estado-aviso">Sin ubicación</span>}</TableCell>
+                      <TableCell className="whitespace-nowrap" title={fmtFechaHora(f.desde)}>{fmtRelativo(f.desde)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{f.ultimo_envio_el ? fmtRelativo(f.ultimo_envio_el) : '—'}</TableCell>
+                      <TableCell className="text-right"><QuitarAlertas telefono={f.telefono} /></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+
+      <Card id="difusion" className="mb-6 scroll-mt-20">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><MegaphoneIcon className="size-4" /> Enviar notificación</CardTitle>
           <CardDescription>
             Llega como notificación del celular o la computadora a quienes la activaron, aunque tengan el chat cerrado. Es gratis: no pasa por WhatsApp.
           </CardDescription>
         </CardHeader>
-        <CardContent><FormDifusionPush destinatarios={destinatarios} /></CardContent>
+        <CardContent><FormDifusionPush destinatarios={destinatarios} botones={botones} /></CardContent>
       </Card>
 
-      <Card className="mb-6">
+      <Card id="invitacion" className="mb-6 scroll-mt-20">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><UsersIcon className="size-4" /> Personas</CardTitle>
+          <CardTitle className="flex items-center gap-2"><MessageCircleIcon className="size-4" /> Invitación por WhatsApp</CardTitle>
+          <CardDescription>
+            Un rato después de consultar el pronóstico, al cliente sin alertas le llega una imagen con el botón para activarlas.
+            Va dentro de las 24 h de su último mensaje: es gratis.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-6">
+          <TokenWhatsapp guardado={token} />
+          <FormGrupo grupo="push_invitacion" filas={grupo('push_invitacion')} />
+        </CardContent>
+      </Card>
+
+      <Card id="reglas" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><SlidersHorizontalIcon className="size-4" /> Alertas automáticas</CardTitle>
+          <CardDescription>Cuándo se revisa el pronóstico, qué se avisa y a quién.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-6">
+          <FormGrupo grupo="push_alertas" filas={grupo('push_alertas')} />
+          {corridas.length > 0 && (
+            <div className="grid gap-2">
+              <p className="text-sm font-medium">Últimas revisiones</p>
+              <ul className="grid gap-1 text-sm text-muted-foreground">
+                {corridas.map((c) => {
+                  const r = (c.resultado ?? {}) as { revisados?: number; enviadas?: number; fallos?: number; errores?: string[] };
+                  return (
+                    <li key={`${c.dia}-${c.turno}`}>
+                      <span className="text-foreground">{fmtFechaHora(c.creado_el)}</span> · aviso de la {c.turno === 'tarde' ? 'tarde' : 'mañana'} ·{' '}
+                      {c.terminado_el ? <>{r.enviadas ?? 0} enviada(s) de {r.revisados ?? 0} revisado(s){r.fallos ? ` · ${r.fallos} con error` : ''}</> : 'en curso…'}
+                      {r.errores?.length ? <span className="block text-xs text-estado-vencido">{r.errores[0]}</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card id="textos" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><MessagesSquareIcon className="size-4" /> Botones y textos</CardTitle>
+          <CardDescription>
+            Los botones de la notificación abren WhatsApp con un texto ya escrito: el cliente solo toca enviar y el bot responde
+            (y se abren de nuevo las 24 h gratis). Usa textos que el bot entiende, como “Ver pronóstico”, “Ver radar” o “Mañana”.
+          </CardDescription>
+        </CardHeader>
+        <CardContent><FormGrupo grupo="push_textos" filas={grupo('push_textos')} /></CardContent>
+      </Card>
+
+      <Card id="historial" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><HistoryIcon className="size-4" /> Historial de alertas e invitaciones</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {envios.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Todavía no se envió nada.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Fecha</TableHead>
+                    <TableHead>Tipo</TableHead>
+                    <TableHead>Cliente</TableHead>
+                    <TableHead>Mensaje</TableHead>
+                    <TableHead>Resultado</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {envios.map((e) => (
+                    <TableRow key={e.id}>
+                      <TableCell className="whitespace-nowrap">{fmtFechaHora(e.creado_el)}</TableCell>
+                      <TableCell className="whitespace-nowrap">{TIPO_ENVIO[e.tipo] ?? e.tipo}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {e.usuario_id ? <Link href={`/panel/usuarios/${e.usuario_id}`} className="hover:underline">{e.nombre ?? 'Sin nombre'}</Link> : null}
+                        <span className="block text-xs tabular-nums text-muted-foreground">{fmtTelefono(e.telefono)}</span>
+                      </TableCell>
+                      <TableCell className="max-w-md">
+                        <span className="font-medium">{e.titulo}</span>
+                        <span className="block truncate text-sm text-muted-foreground">{e.texto}</span>
+                      </TableCell>
+                      <TableCell className="max-w-xs">
+                        {e.ok ? <span className="text-estado-pagado">Enviado</span> : <span className="text-estado-vencido" title={e.error ?? ''}>{e.error ?? 'Error'}</span>}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard titulo="Abrieron el chat" valor={resumen.personas} detalle={`${resumen.activos_7d} en los últimos 7 días`} icon={UsersIcon} />
+        <StatCard titulo="Instalaron la app" valor={resumen.instaladas} icon={SmartphoneIcon} tono="pagado" href="/panel/app-web?ver=instalada#chat" />
+        <StatCard titulo="Con notificaciones" valor={resumen.con_avisos} detalle={`${resumen.dispositivos} dispositivo(s)`} icon={BellRingIcon} tono="prueba" href="/panel/app-web?ver=avisos#chat" />
+        <StatCard titulo="Difusiones enviadas" valor={resumen.difusiones} icon={MegaphoneIcon} tono="aviso" />
+      </div>
+
+      <Card id="chat" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><UsersIcon className="size-4" /> Personas del chat web</CardTitle>
           <CardDescription>Se registra cada vez que alguien abre su enlace del chat web.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">

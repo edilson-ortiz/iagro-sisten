@@ -17,7 +17,7 @@ type Conversacion = {
   meta?: { sender?: { phone_number?: string | null }; assignee?: { name?: string | null } | null };
 };
 
-async function chatwoot() {
+export async function chatwoot() {
   const token = process.env.CHATWOOT_API_TOKEN?.trim();
   const [c] = await query<{ url: string; cuenta: string }>(sql`
     SELECT bot_clima.cfg_texto('chatwoot_url_publica', '') AS url, bot_clima.cfg_texto('chatwoot_account_id', '') AS cuenta`);

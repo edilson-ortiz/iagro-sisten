@@ -6,7 +6,7 @@ import { query, sql } from '@/lib/db';
  * y quién activó las notificaciones (bot_clima.chat_web_clientes y chat_web_push).
  */
 
-export type Segmento = 'avisos' | 'instalada';
+export type Segmento = 'avisos' | 'instalada' | 'alertas';
 export type FiltroAppWeb = 'todos' | Segmento;
 
 export type FilaAppWeb = {
@@ -58,17 +58,20 @@ export async function telefonosConAvisos(segmento: Segmento) {
     SELECT DISTINCT p.telefono
       FROM bot_clima.chat_web_push p
       LEFT JOIN bot_clima.chat_web_clientes c ON c.telefono = p.telefono
-     WHERE ${segmento}::text = 'avisos' OR c.instalada_el IS NOT NULL`);
+     WHERE ${segmento}::text = 'avisos'
+        OR (${segmento}::text = 'instalada' AND c.instalada_el IS NOT NULL)
+        OR (${segmento}::text = 'alertas' AND p.origen = 'alertas')`);
   return filas.map((f) => f.telefono);
 }
 
 export async function contarDestinatarios() {
-  const [r] = await query<{ avisos: number; instalada: number }>(sql`
-    SELECT count(DISTINCT p.telefono) AS avisos,
-           count(DISTINCT p.telefono) FILTER (WHERE c.instalada_el IS NOT NULL) AS instalada
+  const [r] = await query<{ avisos: number; instalada: number; alertas: number }>(sql`
+    SELECT count(DISTINCT p.telefono)::int AS avisos,
+           count(DISTINCT p.telefono) FILTER (WHERE c.instalada_el IS NOT NULL)::int AS instalada,
+           count(DISTINCT p.telefono) FILTER (WHERE p.origen = 'alertas')::int AS alertas
       FROM bot_clima.chat_web_push p
       LEFT JOIN bot_clima.chat_web_clientes c ON c.telefono = p.telefono`);
-  return r ?? { avisos: 0, instalada: 0 };
+  return r ?? { avisos: 0, instalada: 0, alertas: 0 };
 }
 
 export async function historialDifusionesPush() {

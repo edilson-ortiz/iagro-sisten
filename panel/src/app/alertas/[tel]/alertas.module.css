@@ -1,0 +1,194 @@
+/* Página "Activar alertas": una sola pantalla, pensada para el celular. Verde IAGRO sobre noche de campo. */
+
+.pagina {
+  --verde: #2e9d45;
+  --verde-claro: #5fcb76;
+  --tinta: #16231c;
+  --texto: #eef5ef;
+  --suave: rgba(238, 245, 239, 0.72);
+  position: fixed;            /* ocupa la pantalla exacta (esta página no carga el CSS global: sin margen del body) */
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(46, 157, 69, 0.35) 0%, transparent 60%),
+    linear-gradient(180deg, #1d3326 0%, var(--tinta) 55%, #0f1813 100%);
+  color: var(--texto);
+  font-family: var(--f-texto), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pagina *, .pagina *::before, .pagina *::after { box-sizing: border-box; }
+
+.tarjeta, .aviso {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  padding: 20px 22px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  overflow: hidden;
+}
+
+.aviso { justify-content: center; gap: 12px; }
+.aviso img { border-radius: 16px; }
+.aviso h1 { font-family: var(--f-titulo), serif; font-size: 1.6rem; margin: 0; }
+.aviso p { color: var(--suave); margin: 0; line-height: 1.5; }
+
+/* Lluvia de fondo */
+.lluvia { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.lluvia i {
+  position: absolute;
+  top: -40px;
+  width: 2px;
+  height: 26px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, transparent, rgba(150, 220, 170, 0.45));
+  animation: caer linear infinite;
+}
+@keyframes caer { to { transform: translateY(110dvh); } }
+
+.tarjeta > *:not(.lluvia) { position: relative; z-index: 1; }
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: flex-start;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+.marca img { border-radius: 10px; }
+.marca b { color: var(--verde-claro); font-weight: 700; }
+
+/* Campana con ondas */
+.campana {
+  position: relative;
+  margin: 34px 0 18px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, var(--verde-claro), var(--verde) 70%);
+  box-shadow: 0 12px 34px rgba(46, 157, 69, 0.45);
+}
+.campanaLista { background: radial-gradient(circle at 35% 30%, #7fe095, var(--verde) 70%); }
+.badajo { transform-origin: 50% 8%; animation: sonar 2.6s ease-in-out infinite; }
+@keyframes sonar {
+  0%, 55%, 100% { transform: rotate(0); }
+  60% { transform: rotate(16deg); } 66% { transform: rotate(-14deg); }
+  72% { transform: rotate(10deg); } 78% { transform: rotate(-6deg); } 84% { transform: rotate(3deg); }
+}
+.onda {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(95, 203, 118, 0.6);
+  animation: onda 2.6s ease-out infinite;
+}
+.onda:nth-child(2) { animation-delay: 0.45s; }
+.onda:nth-child(3) { animation-delay: 0.9s; }
+@keyframes onda {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.titulo {
+  font-family: var(--f-titulo), serif;
+  font-weight: 700;
+  font-size: clamp(1.7rem, 7.4vw, 2.1rem);
+  line-height: 1.12;
+  margin: 6px 0 10px;
+  text-wrap: balance;
+}
+.texto { margin: 0 0 20px; color: var(--suave); font-size: 1.02rem; line-height: 1.55; text-wrap: pretty; }
+
+/* Ejemplo de la notificación */
+.muestra {
+  width: 100%;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.96);
+  color: #1b241f;
+  border-radius: 18px;
+  padding: 12px 14px 12px;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+  display: grid;
+  gap: 3px;
+  margin-bottom: 24px;
+  animation: entrar 0.7s 0.3s both cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes entrar { from { transform: translateY(-14px) scale(0.96); opacity: 0; } }
+.muestraCab { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: #66706a; }
+.muestraCab img { border-radius: 50%; }
+.muestra strong { font-size: 0.98rem; }
+.muestra span { font-size: 0.9rem; color: #38423c; line-height: 1.4; }
+.muestraBotones { display: flex; gap: 18px; margin-top: 6px; padding-top: 8px; border-top: 1px solid #e6ebe7; }
+.muestraBotones em { font-style: normal; font-weight: 600; font-size: 0.88rem; color: var(--verde); }
+
+/* Botón principal */
+.boton {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 58px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #38b052, var(--verde));
+  color: #fff;
+  font: 700 1.15rem/1 var(--f-texto), system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(46, 157, 69, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  -webkit-tap-highlight-color: transparent;
+}
+.boton:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.boton:active { transform: translateY(1px) scale(0.99); }
+.boton:disabled { opacity: 0.75; cursor: default; }
+.latido:not(:disabled) { animation: latido 1.8s ease-in-out infinite; }
+@keyframes latido {
+  0%, 100% { box-shadow: 0 10px 24px rgba(46, 157, 69, 0.45), 0 0 0 0 rgba(95, 203, 118, 0.55); }
+  50% { box-shadow: 0 10px 24px rgba(46, 157, 69, 0.45), 0 0 0 12px rgba(95, 203, 118, 0); }
+}
+
+.ayuda {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 18px;
+  padding: 16px;
+  line-height: 1.5;
+}
+.ayuda p, .ayuda ol { margin: 0; }
+.ayuda ol { padding-left: 20px; display: grid; gap: 6px; }
+.chico { font-size: 0.85rem; color: var(--suave); }
+
+.confianza {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  font-size: 0.85rem;
+  color: var(--suave);
+}
+.confianza li::before { content: '✓ '; color: var(--verde-claro); font-weight: 700; }
+
+.pie { margin: 14px 0 0; font-size: 0.85rem; color: var(--suave); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lluvia, .onda { display: none; }
+  .badajo, .latido, .muestra { animation: none !important; }
+}
