@@ -6,8 +6,8 @@ import { query, sql } from '@/lib/db';
  * cuenta). Por eso esta pantalla es entera un botón: un toque en cualquier parte abre WhatsApp personal
  * (com.whatsapp) con el texto escrito. Si no lo tiene, Chrome sigue solo a ?p=b, que abre WhatsApp Business;
  * si tampoco, wa.me. Nunca pregunta cuál.
- * Al cargar intenta abrirlo sin toque (en algunos celulares funciona); ese intento no tiene respaldo, para que
- * si Chrome lo bloquea no salte a otra pantalla.
+ * NO intenta abrirlo solo al cargar: sin un toque en la página, Chrome pregunta "¿Quieres continuar a WhatsApp?".
+ * Con el toque en la pantalla (como el botón "Volver a WhatsApp" de la activación) se abre directo, sin preguntar.
  */
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +27,6 @@ export async function GET(req: Request) {
   const base = `intent://send/?phone=${numero}&text=${t}#Intent;scheme=whatsapp;package=${business ? 'com.whatsapp.w4b' : 'com.whatsapp'}`;
   const siguiente = business ? wame : `${sitio}/alertas/wa/abrir?t=${t}&p=b`;
   const alTocar = `${base};S.browser_fallback_url=${encodeURIComponent(siguiente)};end`;
-  const alCargar = `${base};end`;
 
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><meta name="theme-color" content="#25d366">
@@ -45,7 +44,6 @@ b{font-size:28px}span{font-size:17px;opacity:.92;max-width:320px;line-height:1.4
 <b>Toca para abrir WhatsApp</b>
 <span>${texto ? `Ya va escrito «${esc(texto)}». Solo toca Enviar.` : 'Te llevamos al chat de IAGRO.'}</span>
 </a>
-<script>try{location.href=${JSON.stringify(alCargar)}}catch(e){}</script>
 </body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
