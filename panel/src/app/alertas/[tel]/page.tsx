@@ -67,7 +67,8 @@ export default async function AlertasPage({ params, searchParams }: Props) {
         texto={c.txt('notif_pagina_texto', 'Activa las alertas y te llega un aviso en tu celular cuando se viene lluvia fuerte a tu lote.')}
         boton={c.txt('notif_pagina_boton', 'Activar alertas')}
         botones={[1, 2].map((i) => c.txt(`notif_boton${i}_titulo`).trim()).filter(Boolean)}
-        whatsapp={enlaceWa(c, '')}
+        whatsapp={enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico'))}
+        volver={c.bool('notif_volver_whatsapp', true)}
       />
     </main>
   );

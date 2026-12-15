@@ -12,7 +12,7 @@ import s from './alertas.module.css';
 
 type Props = {
   telefono: string; firma: string; clave: string | null; nombre: string | null; lugar: string;
-  titulo: string; texto: string; boton: string; botones: string[]; whatsapp: string;
+  titulo: string; texto: string; boton: string; botones: string[]; whatsapp: string; volver: boolean;
 };
 
 type Estado = 'cargando' | 'inicio' | 'activando' | 'listo' | 'bloqueado' | 'chrome' | 'iphone' | 'error';
@@ -44,6 +44,23 @@ function sonar() {
     setTimeout(() => ctx.close().catch(() => {}), 2000);
   } catch { /* sin sonido no pasa nada */ }
   navigator.vibrate?.([120, 80, 120, 80, 120, 200, 400]);
+}
+
+/**
+ * En Android, wa.me abre primero una página de WhatsApp en el navegador: con intent:// se abre la app directo
+ * (si no la tiene, el navegador sigue a wa.me). En computadora o iPhone, wa.me.
+ */
+function abrirWhatsapp(url: string) {
+  if (/Android/i.test(navigator.userAgent)) {
+    try {
+      const u = new URL(url);
+      const tel = u.pathname.replace(/\D/g, '');
+      const texto = u.searchParams.get('text') ?? '';
+      window.location.href = `intent://send/?phone=${tel}&text=${encodeURIComponent(texto)}#Intent;scheme=whatsapp;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+      return;
+    } catch { /* sigue con wa.me */ }
+  }
+  window.location.href = url;
 }
 
 function enlaceChrome() {
@@ -110,6 +127,8 @@ export function Activar(p: Props) {
         ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(p.clave) });
       await guardar(sub, true);
       setEstado('listo');
+      // De vuelta a WhatsApp con el texto listo (el cliente solo toca enviar)
+      if (p.volver) setTimeout(() => abrirWhatsapp(p.whatsapp), 1200);
     } catch (err) {
       setError((err as Error).message || 'No se pudo activar.');
       setEstado('error');
@@ -144,8 +163,8 @@ export function Activar(p: Props) {
         <>
           <h1 className={s.titulo}>¡Listo{p.nombre ? `, ${p.nombre}` : ''}! Ya estás protegido</h1>
           <p className={s.texto}>Te enviamos una notificación de prueba. Cuando se venga lluvia fuerte a {p.lugar}, te avisamos aquí, con sonido.</p>
-          <a className={s.boton} href={p.whatsapp}>Volver a WhatsApp</a>
-          <p className={s.pie}>Puedes cerrar esta página: las alertas te llegan igual.</p>
+          <button type="button" className={s.boton} onClick={() => abrirWhatsapp(p.whatsapp)}>Volver a WhatsApp</button>
+          <p className={s.pie}>{p.volver ? 'Te llevamos a WhatsApp…' : 'Puedes cerrar esta página: las alertas te llegan igual.'}</p>
         </>
       ) : (
         <>

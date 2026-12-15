@@ -120,12 +120,17 @@ export async function enviarInvitacion(telefono: string, opciones: { prueba?: bo
   const texto = c.txt('notif_invitar_texto', '🔔 Activa las alertas de lluvia en tu celular.')
     .replace(/\{nombre\}/g, nombre).replace(/ +([,.!?])/g, '$1').slice(0, 1000);
   const url = `${sitio(c)}${rutaAlertas(tel)}`;
-  const imagen = c.txt('notif_invitar_imagen_url').trim() || `${sitio(c)}/panel/api/whatsapp/invitacion-alertas`;
+  const conEnlace = c.txt('notif_invitar_formato', 'enlace') !== 'boton';
+  const imagen = c.txt('notif_invitar_imagen_url').trim()
+    || `${sitio(c)}/panel/api/whatsapp/invitacion-alertas?v=2${conEnlace ? '' : '&f=boton'}`;
   const boton = c.txt('notif_invitar_boton', 'Activar alertas').slice(0, 20);
 
   try {
     let id: string | null;
-    if (c.txt('whatsapp_api_token')) {
+    if (c.txt('whatsapp_api_token') && conEnlace) {
+      // Imagen grande en el chat + enlace en el texto: el enlace abre el navegador del celular (Chrome)
+      id = await enviarWhatsapp(c, tel, { type: 'image', image: { link: imagen, caption: `${texto}\n${url}`.slice(0, 1024) } });
+    } else if (c.txt('whatsapp_api_token')) {
       id = await enviarWhatsapp(c, tel, {
         type: 'interactive',
         interactive: {
@@ -140,7 +145,7 @@ export async function enviarInvitacion(telefono: string, opciones: { prueba?: bo
       // Sin token: por Chatwoot, como texto con el enlace (WhatsApp muestra la vista previa)
       if (!u?.conversacion) throw new Error('Falta el token de WhatsApp y no hay una conversación de Chatwoot para este número.');
       const cw = await chatwoot();
-      await cw(`/conversations/${u.conversacion}/messages`, { content: `${texto}\n\n👉 ${url}`, message_type: 'outgoing' });
+      await cw(`/conversations/${u.conversacion}/messages`, { content: `${texto}\n${url}`, message_type: 'outgoing' });
       id = null;
     }
     // Nota para los asesores en Chatwoot (si se conoce la conversación)

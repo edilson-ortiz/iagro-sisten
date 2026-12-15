@@ -27,10 +27,28 @@ self.addEventListener('push', (e) => {
   }));
 });
 
+// En Android, wa.me abriría primero una página de WhatsApp en el navegador: se abre la app directo con
+// intent:// (si el celular no lo permite o no tiene WhatsApp, se usa wa.me como respaldo).
+const ANDROID = /Android/i.test(self.navigator.userAgent);
+function alApp(url) {
+  try {
+    const u = new URL(url, self.location.origin);
+    if (!ANDROID || !/^(wa\.me|api\.whatsapp\.com)$/.test(u.hostname)) return null;
+    const tel = u.hostname === 'wa.me' ? u.pathname.replace(/\D/g, '') : (u.searchParams.get('phone') || '');
+    const texto = u.searchParams.get('text') || '';
+    return `intent://send/?phone=${tel}&text=${encodeURIComponent(texto)}#Intent;scheme=whatsapp;S.browser_fallback_url=${encodeURIComponent(url)};end`;
+  } catch { return null; }
+}
+const abrir = (url) => {
+  const app = alApp(url);
+  if (!app) return self.clients.openWindow(url);
+  return self.clients.openWindow(app).catch(() => self.clients.openWindow(url));
+};
+
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const datos = e.notification.data || {};
   const accion = e.action && (datos.acciones || []).find((a) => a.accion === e.action);
   const url = (accion && accion.url) || datos.url || '/';
-  e.waitUntil(self.clients.openWindow(url));
+  e.waitUntil(abrir(url));
 });

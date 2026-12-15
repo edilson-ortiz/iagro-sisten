@@ -25,7 +25,7 @@ const UNIDAD: Record<string, string> = {
 /** Campos que solo se muestran con su interruptor encendido */
 const DEPENDE: Record<string, string> = {
   notif_invitar_minutos: 'notif_invitar_activa', notif_invitar_a: 'notif_invitar_activa', notif_invitar_max: 'notif_invitar_activa',
-  notif_invitar_reintento_dias: 'notif_invitar_activa', notif_invitar_boton: 'notif_invitar_activa',
+  notif_invitar_reintento_dias: 'notif_invitar_activa', notif_invitar_boton: 'notif_invitar_activa', notif_invitar_formato: 'notif_invitar_activa',
   notif_invitar_imagen_url: 'notif_invitar_activa', notif_invitar_texto: 'notif_invitar_activa',
   notif_aviso_tarde_hora: 'notif_aviso_tarde_activo', notif_aviso_manana_hora: 'notif_aviso_manana_activo',
   notif_lluvia_mm: 'notif_lluvia_activa', notif_lluvia_prob: 'notif_lluvia_activa', notif_calor_c: 'notif_calor_activa',
@@ -105,7 +105,8 @@ export function FormGrupo({ grupo, filas }: { grupo: string; filas: ConfigFila[]
   // Ocultar "horas entre alertas" si el tope es 1 por semana (no aplica)
   const visibles = filas.filter((f) => !(f.clave === 'lluvia_horas_entre_alertas' && Number(valores.lluvia_max_por_semana) <= 1)
     && !(f.clave === 'lluvia_horas_para_leer' && Number(valores.lluvia_pausar_sin_leer) === 0)
-    && !(DEPENDE[f.clave] && valores[DEPENDE[f.clave]!] === false));
+    && !(DEPENDE[f.clave] && valores[DEPENDE[f.clave]!] === false)
+    && !(f.clave === 'notif_invitar_boton' && valores.notif_invitar_formato !== 'boton'));
 
   return (
     <div className="grid gap-5">
