@@ -46,9 +46,27 @@ function sonar() {
   navigator.vibrate?.([120, 80, 120, 80, 120, 200, 400]);
 }
 
-/** /alertas/wa redirige a la app de WhatsApp (en Android con intent://) con el texto ya escrito */
+/** Número y texto del enlace wa.me de IAGRO */
+function partes(url: string) {
+  const u = new URL(url);
+  return { numero: u.pathname.replace(/\D/g, ''), texto: u.searchParams.get('text') ?? '' };
+}
+
+/**
+ * Con un toque en la página (botón), Android abre la app de WhatsApp directo con intent://; si no la tiene,
+ * sigue a la pantalla verde (/alertas/wa/abrir), que prueba WhatsApp Business. En iPhone y computadora, wa.me.
+ */
 function abrirWhatsapp(url: string) {
-  window.location.href = url;
+  const { numero, texto } = partes(url);
+  if (!/Android/i.test(navigator.userAgent)) { window.location.href = url; return; }
+  const respaldo = `${window.location.origin}/alertas/wa/abrir?t=${encodeURIComponent(texto)}&p=b`;
+  window.location.href = `intent://send/?phone=${numero}&text=${encodeURIComponent(texto)}#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=${encodeURIComponent(respaldo)};end`;
+}
+
+/** Sin toque (vuelta automática): Chrome no abre apps solo, así que va a la pantalla verde de WhatsApp */
+function volverSolo(url: string) {
+  if (!/Android/i.test(navigator.userAgent)) { window.location.href = url; return; }
+  window.location.href = `/alertas/wa/abrir?t=${encodeURIComponent(partes(url).texto)}`;
 }
 
 function enlaceChrome() {
@@ -118,7 +136,7 @@ export function Activar(p: Props) {
       await guardar(sub, true);     // el servidor manda la notificación de prueba antes de responder
       setEstado('listo');
       // De vuelta a WhatsApp con "Ver pronóstico" escrito (el cliente solo toca enviar)
-      if (p.volver) setTimeout(() => abrirWhatsapp(p.whatsapp), 700);
+      if (p.volver) setTimeout(() => volverSolo(p.whatsapp), 700);
     } catch (err) {
       setError((err as Error).message || 'No se pudo activar.');
       setEstado('error');
@@ -132,7 +150,7 @@ export function Activar(p: Props) {
     try {
       await guardar(suscripcion.current, true);
       setEstado('listo');
-      if (p.volver) setTimeout(() => abrirWhatsapp(p.whatsapp), 700);
+      if (p.volver) setTimeout(() => volverSolo(p.whatsapp), 700);
     } catch (err) {
       setError((err as Error).message || 'No se pudo enviar la prueba.');
       setEstado('error');
