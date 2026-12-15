@@ -33,24 +33,27 @@ self.addEventListener('push', (e) => {
   })());
 });
 
-// Tocar la notificación o un botón abre /alertas/wa, que redirige a la app de WhatsApp (intent://) con el texto
-// escrito. El service worker no puede abrir intent:// directo (Chrome solo deja http/https). Las notificaciones
-// viejas traían wa.me: se pasan por la misma ruta. La ruta también registra el toque.
-function aWhatsapp(url) {
-  try {
-    const u = new URL(url, self.location.origin);
-    if (/^(wa\.me|api\.whatsapp\.com)$/.test(u.hostname)) return `/alertas/wa?t=${encodeURIComponent(u.searchParams.get('text') || '')}`;
-    return u.origin === self.location.origin && u.pathname === '/alertas/wa' ? u.pathname + u.search : null;
-  } catch { return null; }
-}
+// Tocar la notificación o un botón abre el enlace wa.me DIRECTO: Android lo entrega a la app de WhatsApp.
+// (No usar intent:// ni redirecciones: Chrome las bloquea sin un toque en la página y muestra api.whatsapp.com.)
+// Las notificaciones de la versión anterior traían /alertas/wa?t=…: se abre esa ruta tal cual.
+// El toque se avisa al panel aparte, DESPUÉS de abrir WhatsApp, para no demorar nada.
+const avisarToque = (ref, accion) => (ref
+  ? fetch('/alertas/toque', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, accion }), keepalive: true }).catch(() => {})
+  : Promise.resolve());
+const esWhatsapp = (url) => {
+  try { const u = new URL(url, self.location.origin); return /^(wa\.me|api\.whatsapp\.com)$/.test(u.hostname) || u.pathname === '/alertas/wa'; } catch { return false; }
+};
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const datos = e.notification.data || {};
   const accion = e.action && (datos.acciones || []).find((a) => a.accion === e.action);
   const url = (accion && accion.url) || datos.url || '/';
-  const wa = aWhatsapp(url);
-  if (wa) { e.waitUntil(self.clients.openWindow(wa)); return; }
+  if (esWhatsapp(url)) {
+    const abrir = self.clients.openWindow(url);   // primero WhatsApp, sin esperar nada
+    e.waitUntil(Promise.all([abrir.catch(() => null), avisarToque(datos.ref, e.action || 'cuerpo')]));
+    return;
+  }
   e.waitUntil((async () => {
     if (new URL(url, self.location.origin).origin !== self.location.origin) return self.clients.openWindow(url);
     const abiertas = await ventanasDelChat();

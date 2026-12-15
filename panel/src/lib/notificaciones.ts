@@ -68,13 +68,18 @@ export function enlaceAlerta(texto: string, ref?: string, accion?: string) {
   return `/alertas/wa?${q.toString()}`;
 }
 
-const toque = (c: ConfNotif, ref?: string) => enlaceAlerta(c.txt('notif_toque_texto', 'Ver pronóstico'), ref);
+/**
+ * Tocar la notificación abre wa.me DIRECTO: Android lo entrega a la app de WhatsApp (enlace verificado).
+ * No pasar por intent:// ni por una redirección propia: Chrome bloquea el intent sin un toque en la página
+ * y muestra el respaldo (api.whatsapp.com). El toque se registra aparte (el service worker avisa a /alertas/toque).
+ */
+const toque = (c: ConfNotif, _ref?: string) => enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico'));
 
 /** Botones de la notificación (los que tienen título) */
-function acciones(c: ConfNotif, ref?: string): NonNullable<Aviso['acciones']> {
+function acciones(c: ConfNotif, _ref?: string): NonNullable<Aviso['acciones']> {
   return [1, 2].flatMap((i) => {
     const titulo = c.txt(`notif_boton${i}_titulo`).trim();
-    return titulo ? [{ accion: `b${i}`, titulo, url: enlaceAlerta(c.txt(`notif_boton${i}_texto`, titulo), ref, `b${i}`) }] : [];
+    return titulo ? [{ accion: `b${i}`, titulo, url: enlaceWa(c, c.txt(`notif_boton${i}_texto`, titulo)) }] : [];
   });
 }
 
