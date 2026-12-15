@@ -29,7 +29,7 @@ const DEPENDE: Record<string, string> = {
   notif_invitar_imagen_url: 'notif_invitar_activa', notif_invitar_texto: 'notif_invitar_activa',
   notif_aviso_tarde_hora: 'notif_aviso_tarde_activo', notif_aviso_manana_hora: 'notif_aviso_manana_activo',
   notif_lluvia_mm: 'notif_lluvia_activa', notif_lluvia_prob: 'notif_lluvia_activa', notif_calor_c: 'notif_calor_activa',
-  notif_helada_c: 'notif_helada_activa', notif_viento_kmh: 'notif_viento_activa',
+  notif_helada_c: 'notif_helada_activa', notif_viento_kmh: 'notif_viento_activa', notif_imagen: 'notif_con_imagen',
 };
 
 const PARA: Record<string, string> = {

@@ -46,20 +46,8 @@ function sonar() {
   navigator.vibrate?.([120, 80, 120, 80, 120, 200, 400]);
 }
 
-/**
- * En Android, wa.me abre primero una página de WhatsApp en el navegador: con intent:// se abre la app directo
- * (si no la tiene, el navegador sigue a wa.me). En computadora o iPhone, wa.me.
- */
+/** /alertas/wa redirige a la app de WhatsApp (en Android con intent://) con el texto ya escrito */
 function abrirWhatsapp(url: string) {
-  if (/Android/i.test(navigator.userAgent)) {
-    try {
-      const u = new URL(url);
-      const tel = u.pathname.replace(/\D/g, '');
-      const texto = u.searchParams.get('text') ?? '';
-      window.location.href = `intent://send/?phone=${tel}&text=${encodeURIComponent(texto)}#Intent;scheme=whatsapp;S.browser_fallback_url=${encodeURIComponent(url)};end`;
-      return;
-    } catch { /* sigue con wa.me */ }
-  }
   window.location.href = url;
 }
 

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { query, sql } from '@/lib/db';
 import { firmaValida } from '@/lib/chat-web';
 import { clavesVapid } from '@/lib/chat-push';
-import { confNotif, enlaceWa, paginaVista } from '@/lib/notificaciones';
+import { confNotif, enlaceAlerta, paginaVista } from '@/lib/notificaciones';
 import { interRadar as inter, zillaRadar as zilla } from '@/fuentes/fuentes';
 import { Activar } from './activar';
 import s from './alertas.module.css';
@@ -67,7 +67,7 @@ export default async function AlertasPage({ params, searchParams }: Props) {
         texto={c.txt('notif_pagina_texto', 'Activa las alertas y te llega un aviso en tu celular cuando se viene lluvia fuerte a tu lote.')}
         boton={c.txt('notif_pagina_boton', 'Activar alertas')}
         botones={[1, 2].map((i) => c.txt(`notif_boton${i}_titulo`).trim()).filter(Boolean)}
-        whatsapp={enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico'))}
+        whatsapp={enlaceAlerta(c.txt('notif_toque_texto', 'Ver pronóstico'))}
         volver={c.bool('notif_volver_whatsapp', true)}
       />
     </main>
