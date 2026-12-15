@@ -1,4 +1,5 @@
 import { query, sql } from '@/lib/db';
+import { BOTONERA_PREDETERMINADA, enlaceWhatsapp, mismoTexto, opcionesBotonera } from '@/lib/botonera-wa';
 
 /**
  * GET /alertas/wa/abrir?t=texto&p=w|b — pantalla verde (botonera de WhatsApp) al tocar una notificación.
@@ -11,18 +12,6 @@ import { query, sql } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const igual = (a: string) => a.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/gi, '').toLowerCase();
-
-const PREDETERMINADA = '🌦️ Ver pronóstico | Ver pronóstico\n🌧️ Ver radar | Ver radar\n📅 Mañana | Mañana\n⏰ ¿A qué hora llueve? | ¿A qué hora llueve?';
-
-/** "Lo que dice el botón | lo que se escribe" por línea (sin "|", el botón escribe lo mismo que dice) */
-function opciones(lista: string) {
-  return lista.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).map((l) => {
-    const [etiqueta, texto] = l.split('|').map((x) => x.trim());
-    return { etiqueta: etiqueta || texto, texto: (texto || etiqueta).slice(0, 300) };
-  }).filter((o) => o.etiqueta && o.texto);
-}
-
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const texto = (u.searchParams.get('t') ?? '').slice(0, 300);
@@ -30,25 +19,18 @@ export async function GET(req: Request) {
   const [c] = await query<{ numero: string; sitio: string; botonera: string }>(sql`
     SELECT bot_clima.cfg_texto('whatsapp_numero', '59176783965') AS numero,
            bot_clima.cfg_texto('sitio_url', '') AS sitio,
-           bot_clima.cfg_texto('notif_botonera', ${PREDETERMINADA}) AS botonera`).catch(() => []);
+           bot_clima.cfg_texto('notif_botonera', ${BOTONERA_PREDETERMINADA}) AS botonera`).catch(() => []);
   const numero = (c?.numero ?? '59176783965').replace(/\D/g, '');
   const sitio = (c?.sitio || u.origin).replace(/\/+$/, '');
 
-  /** Enlace que abre WhatsApp personal con el texto; si no está, Business; si tampoco, wa.me */
-  const enlace = (msg: string) => {
-    const t = encodeURIComponent(msg);
-    const wame = `https://wa.me/${numero}${msg ? `?text=${t}` : ''}`;
-    const base = `intent://send/?phone=${numero}&text=${t}#Intent;scheme=whatsapp;package=${business ? 'com.whatsapp.w4b' : 'com.whatsapp'}`;
-    const siguiente = business ? wame : `${sitio}/alertas/wa/abrir?t=${t}&p=b`;
-    return `${base};S.browser_fallback_url=${encodeURIComponent(siguiente)};end`;
-  };
+  const enlace = (msg: string) => enlaceWhatsapp(numero, sitio, msg, business);
 
   // El botón grande es el de la notificación; las demás opciones van debajo, sin repetirlo
-  const lista = opciones(c?.botonera || PREDETERMINADA);
+  const lista = opcionesBotonera(c?.botonera);
   const principal = texto
-    ? { etiqueta: lista.find((o) => igual(o.texto) === igual(texto))?.etiqueta ?? texto, texto }
+    ? { etiqueta: lista.find((o) => mismoTexto(o.texto, texto))?.etiqueta ?? texto, texto }
     : lista[0] ?? { etiqueta: 'Abrir WhatsApp', texto: '' };
-  const otras = lista.filter((o) => igual(o.texto) !== igual(principal.texto));
+  const otras = lista.filter((o) => !mismoTexto(o.texto, principal.texto));
 
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><meta name="theme-color" content="#25d366">

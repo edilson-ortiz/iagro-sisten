@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { requerirSesion } from '@/lib/auth';
 import { query, registrarLog, sql } from '@/lib/db';
 import { difundirPush } from '@/lib/chat-push';
-import { enviarInvitacion, enviarPronosticoAhora, extrasWhatsapp, probarAlerta, rutaAlertas } from '@/lib/notificaciones';
+import { enviarInvitacion, enviarPronosticoAhora, extrasWhatsapp, probarAlerta, rutaAlertas, rutaPronostico } from '@/lib/notificaciones';
 import { telefonosConAvisos } from '@/lib/datos-app-web';
 import { normalizarTelefono } from '@/lib/campanas/telefono';
 import type { Resultado } from '@/app/panel/(app)/usuarios/actions';
@@ -39,7 +39,8 @@ export async function enviarDifusionPush(entrada: z.input<typeof esquema>): Prom
   if (!telefonos.length) return { ok: false, error: 'Nadie de este grupo tiene las notificaciones activas.' };
 
   try {
-    const extra = { ...(d.data.whatsapp ? await extrasWhatsapp() : {}), imagen };
+    const wa = d.data.whatsapp ? await extrasWhatsapp() : null;
+    const extra = wa ? (t: string) => ({ ...wa, imagen, pagina: rutaPronostico(t) }) : { imagen };
     const r = await difundirPush(telefonos, titulo, texto, extra);
     await query(sql`
       INSERT INTO bot_clima.chat_web_difusiones (titulo, texto, segmento, destinatarios, enviados, fallidos, admin)
@@ -69,11 +70,11 @@ export async function probarInvitacionWa(numero: string): Promise<Resultado> {
 }
 
 /** Probar con mi número: una alerta con el pronóstico real de mañana (aunque no se cumpla ninguna regla) */
-export async function probarAlertaPush(numero: string, abrir?: 'directo' | 'pantalla'): Promise<Resultado> {
+export async function probarAlertaPush(numero: string, abrir?: 'directo' | 'pantalla' | 'pagina'): Promise<Resultado> {
   await requerirSesion();
   const tel = numeroPrueba(numero);
   if (!tel) return { ok: false, error: 'Escribe un número válido (ej. 76098116).' };
-  const r = await probarAlerta(tel, abrir === 'directo' || abrir === 'pantalla' ? abrir : undefined);
+  const r = await probarAlerta(tel, abrir === 'directo' || abrir === 'pantalla' || abrir === 'pagina' ? abrir : undefined);
   revalidatePath('/panel/app-web');
   return r.ok ? { ok: true, mensaje: r.mensaje } : { ok: false, error: r.error };
 }

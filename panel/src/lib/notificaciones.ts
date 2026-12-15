@@ -75,10 +75,19 @@ export function enlaceAlerta(texto: string, ref?: string, accion?: string) {
  */
 const toque = (c: ConfNotif, _ref?: string) => enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico'));
 
-export type ModoApertura = 'directo' | 'pantalla';
+export type ModoApertura = 'directo' | 'pantalla' | 'pagina';
 
-/** Cómo se abre WhatsApp al tocar: directo (wa.me) o pantalla verde (predeterminado) */
-const modo = (c: ConfNotif): ModoApertura => (c.txt('notif_modo_apertura', 'pantalla') === 'directo' ? 'directo' : 'pantalla');
+/** Qué abre tocar la notificación: la página del pronóstico, wa.me directo o la pantalla verde */
+const modo = (c: ConfNotif): ModoApertura => {
+  const m = c.txt('notif_modo_apertura', 'pantalla');
+  return m === 'directo' || m === 'pagina' ? m : 'pantalla';
+};
+
+/** Página del pronóstico de un teléfono, con forma de chat de WhatsApp (modo 'pagina') */
+export const rutaPronostico = (telefono: string) => {
+  const tel = telefono.replace(/\D/g, '');
+  return `/alertas/pronostico/${tel}?k=${firmaChat(tel)}`;
+};
 
 /** Botones de la notificación (los que tienen título) */
 function acciones(c: ConfNotif, _ref?: string): NonNullable<Aviso['acciones']> {
@@ -247,7 +256,7 @@ export async function alertasActivadas(tel: string, bienvenida: boolean) {
   const titulo = c.txt('notif_bienvenida_titulo', '✅ Alertas activadas');
   const texto = c.txt('notif_bienvenida_texto', 'Te avisaremos aquí antes de que llueva en tu lote.');
   const ref = randomUUID();
-  const r = await enviarPush(tel, { titulo, texto, tipo: 'difusion', ref, url: toque(c, ref), acciones: acciones(c, ref), abrir: modo(c) });
+  const r = await enviarPush(tel, { titulo, texto, tipo: 'difusion', ref, url: toque(c, ref), acciones: acciones(c, ref), abrir: modo(c), pagina: rutaPronostico(tel) });
   await registrarEnvio(tel, 'bienvenida', titulo, texto, r.enviados ? null : 'No llegó a ningún navegador', undefined, ref);
   return r;
 }
@@ -314,7 +323,7 @@ async function enviarAlertaDia(c: ConfNotif, u: Destinatario, turno: Turno, opci
   }
   const ref = randomUUID();
   const abrir = opciones.abrir ?? modo(c);
-  const r = await enviarPush(u.telefono, { titulo, texto, tipo: 'alerta', imagen, acciones: acciones(c, ref), ref, url: toque(c, ref), abrir });
+  const r = await enviarPush(u.telefono, { titulo, texto, tipo: 'alerta', imagen, acciones: acciones(c, ref), ref, url: toque(c, ref), abrir, pagina: rutaPronostico(u.telefono) });
   const error = r.enviados ? null : 'No llegó a ningún navegador (quitó el permiso o desinstaló)';
   await registrarEnvio(u.telefono, opciones.prueba ? 'prueba' : opciones.manual ? 'pronostico' : 'alerta', titulo, texto, error,
     { turno, motivos: m, fecha: dia.fecha, mm: dia.mm, prob: dia.prob, abrir }, ref);
@@ -410,7 +419,7 @@ async function enviarGenerico(c: ConfNotif, u: Destinatario, turno: Turno) {
   const texto = c.txt('notif_manual_texto', '📍 {zona} · Toca y míralo al instante en WhatsApp.').replace(/\{zona\}/g, lugar).replace(/\{dia\}/g, dia);
   const ref = randomUUID();
   const r = await enviarPush(u.telefono, {
-    titulo, texto, tipo: 'alerta', ref, acciones: acciones(c, ref), url: toque(c, ref), abrir: modo(c),
+    titulo, texto, tipo: 'alerta', ref, acciones: acciones(c, ref), url: toque(c, ref), abrir: modo(c), pagina: rutaPronostico(u.telefono),
     imagen: c.bool('notif_con_imagen', true) ? imagenGenerica(c, 'pronostico') : undefined,
   });
   await registrarEnvio(u.telefono, 'pronostico', titulo, texto, r.enviados ? null : 'No llegó a ningún navegador', { dia }, ref);
@@ -474,7 +483,7 @@ export async function seguimientoToques() {
     const texto = c.txt('notif_seguimiento_texto', 'Toca aquí y luego Enviar en WhatsApp para recibir tu pronóstico.');
     const ref = randomUUID();
     const r = await enviarPush(f.telefono, {
-      titulo, texto, tipo: 'alerta', ref, acciones: acciones(c, ref), url: toque(c, ref), abrir: modo(c),
+      titulo, texto, tipo: 'alerta', ref, acciones: acciones(c, ref), url: toque(c, ref), abrir: modo(c), pagina: rutaPronostico(f.telefono),
     }).catch(() => ({ enviados: 0 }));
     await registrarEnvio(f.telefono, 'seguimiento', titulo, texto, r.enviados ? null : 'No llegó a ningún navegador', { toque: f.id }, ref);
   }
@@ -519,7 +528,7 @@ export async function probarAlerta(telefono: string, abrir?: ModoApertura) {
     const r = await enviarAlertaDia(c, u ? { ...u, lat: u.lat == null ? null : Number(u.lat), lon: u.lon == null ? null : Number(u.lon) }
       : { telefono: tel, nombre: null, zona: null, lat: null, lon: null }, 'tarde', { prueba: true, abrir });
     if (r.estado === 'enviada') {
-      const como = abrir === 'directo' ? ' (modo Directo)' : abrir === 'pantalla' ? ' (modo Pantalla verde)' : '';
+      const como = abrir ? { directo: ' (modo Directo)', pantalla: ' (modo Pantalla verde)', pagina: ' (modo Página del pronóstico)' }[abrir] : '';
       return { ok: true as const, mensaje: `Enviada${como}: "${r.titulo}". Revisa el celular.` };
     }
     return { ok: false as const, error: r.estado === 'sin_datos' ? 'La API no devolvió el pronóstico de mañana.' : 'No llegó: el navegador rechazó el aviso (quitó el permiso).' };

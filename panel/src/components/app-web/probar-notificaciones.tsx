@@ -33,7 +33,7 @@ export function ProbarNotificaciones() {
     if (r.ok) toast.success(r.mensaje); else toast.error(r.error);
   });
 
-  const alerta = (modo: 'directo' | 'pantalla') => correr(`alerta-${modo}`, async () => {
+  const alerta = (modo: 'directo' | 'pantalla' | 'pagina') => correr(`alerta-${modo}`, async () => {
     const r = await probarAlertaPush(numero, modo);
     if (r.ok) toast.success(r.mensaje); else toast.error(r.error);
   });
@@ -83,7 +83,8 @@ export function ProbarNotificaciones() {
             <p className="mt-1 text-sm text-muted-foreground">Con el pronóstico real de mañana de su lote, aunque no llueva. Envía una de cada modo y compara al tocarla. Solo cambia esta prueba, no lo que reciben los clientes.</p>
           </div>
           <div className="grid gap-2">
-            <Button disabled={sin} onClick={() => alerta('directo')}><Icono q="alerta-directo" I={BellRingIcon} /> Alerta · Directo (1 toque)</Button>
+            <Button disabled={sin} onClick={() => alerta('pagina')}><Icono q="alerta-pagina" I={BellRingIcon} /> Alerta · Página del pronóstico</Button>
+            <Button variant="outline" disabled={sin} onClick={() => alerta('directo')}><Icono q="alerta-directo" I={BellRingIcon} /> Alerta · Directo (1 toque)</Button>
             <Button variant="outline" disabled={sin} onClick={() => alerta('pantalla')}><Icono q="alerta-pantalla" I={BellRingIcon} /> Alerta · Pantalla verde</Button>
           </div>
         </li>

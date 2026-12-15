@@ -23,7 +23,7 @@ self.addEventListener('push', (e) => {
     vibrate: VIBRAR,
     requireInteraction: d.tipo === 'alerta',
     actions: acciones.slice(0, max).map((a) => ({ action: a.accion, title: a.titulo })),
-    data: { url: d.url || '/', acciones, ref: d.ref || null, abrir: d.abrir || 'pantalla' },
+    data: { url: d.url || '/', acciones, ref: d.ref || null, abrir: d.abrir || 'pantalla', pagina: d.pagina || null },
   }));
 });
 
@@ -55,6 +55,8 @@ self.addEventListener('notificationclick', (e) => {
   const datos = e.notification.data || {};
   const accion = e.action && (datos.acciones || []).find((a) => a.accion === e.action);
   const url = (accion && accion.url) || datos.url || '/';
-  const abrir = self.clients.openWindow(aWhatsapp(url, datos.abrir) || url);
+  // Modo 'pagina': la página del pronóstico (abrir una página propia no tiene la pregunta de Chrome)
+  const destino = datos.abrir === 'pagina' && datos.pagina ? datos.pagina : aWhatsapp(url, datos.abrir) || url;
+  const abrir = self.clients.openWindow(destino);
   e.waitUntil(Promise.all([abrir.catch(() => null), avisarToque(datos.ref, e.action || 'cuerpo')]));
 });
