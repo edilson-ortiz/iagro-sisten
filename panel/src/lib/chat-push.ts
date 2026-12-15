@@ -58,6 +58,7 @@ export async function notificarChat(telefono: string, texto: string | null, adju
 export type Aviso = {
   titulo: string; texto: string; tipo: 'chat' | 'difusion' | 'alerta';
   url?: string; imagen?: string; acciones?: { accion: string; titulo: string; url: string }[];
+  ref?: string;   // para saber si la tocaron (/alertas/toque)
 };
 
 /** Envía el aviso a cada navegador suscrito del teléfono. Devuelve cuántos llegaron y cuántos fallaron. */

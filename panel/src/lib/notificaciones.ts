@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { query, registrarLog, sql } from '@/lib/db';
 import { firmaChat } from '@/lib/chat-web';
 import { enviarPush, type Aviso } from '@/lib/chat-push';
@@ -78,11 +79,13 @@ const audiencia = (para: string) => sql`
 
 const primerNombre = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] ?? '';
 
-async function registrarEnvio(tel: string, tipo: 'invitacion' | 'alerta' | 'bienvenida' | 'prueba',
-  titulo: string | null, texto: string | null, error: string | null, detalle?: unknown) {
+type TipoEnvio = 'invitacion' | 'alerta' | 'bienvenida' | 'prueba' | 'seguimiento' | 'pronostico';
+
+async function registrarEnvio(tel: string, tipo: TipoEnvio,
+  titulo: string | null, texto: string | null, error: string | null, detalle?: unknown, ref: string | null = null) {
   await query(sql`
-    INSERT INTO bot_clima.notif_envios (telefono, tipo, titulo, texto, ok, error, detalle)
-    VALUES (${tel}, ${tipo}, ${titulo}, ${texto}, ${!error}, ${error}, ${detalle ? JSON.stringify(detalle) : null}::jsonb)`)
+    INSERT INTO bot_clima.notif_envios (telefono, tipo, titulo, texto, ok, error, detalle, ref)
+    VALUES (${tel}, ${tipo}, ${titulo}, ${texto}, ${!error}, ${error}, ${detalle ? JSON.stringify(detalle) : null}::jsonb, ${ref}::uuid)`)
     .catch((err) => console.error('[notificaciones] registrar envío', (err as Error).message));
 }
 
@@ -217,8 +220,9 @@ export async function alertasActivadas(tel: string, bienvenida: boolean) {
   const c = await confNotif();
   const titulo = c.txt('notif_bienvenida_titulo', '✅ Alertas activadas');
   const texto = c.txt('notif_bienvenida_texto', 'Te avisaremos aquí antes de que llueva en tu lote.');
-  const r = await enviarPush(tel, { titulo, texto, tipo: 'difusion', url: enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico')), acciones: acciones(c) });
-  await registrarEnvio(tel, 'bienvenida', titulo, texto, r.enviados ? null : 'No llegó a ningún navegador');
+  const ref = randomUUID();
+  const r = await enviarPush(tel, { titulo, texto, tipo: 'difusion', ref, url: enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico')), acciones: acciones(c) });
+  await registrarEnvio(tel, 'bienvenida', titulo, texto, r.enviados ? null : 'No llegó a ningún navegador', undefined, ref);
   return r;
 }
 
@@ -268,7 +272,7 @@ function redactar(d: DiaPronostico, m: ReturnType<typeof motivos>, turno: Turno,
 }
 
 /** Arma y envía la alerta de un día a un teléfono */
-async function enviarAlertaDia(c: ConfNotif, u: Destinatario, turno: Turno, opciones: { prueba?: boolean } = {}) {
+async function enviarAlertaDia(c: ConfNotif, u: Destinatario, turno: Turno, opciones: { prueba?: boolean; manual?: boolean } = {}) {
   const lat = u.lat ?? POR_DEFECTO.lat;
   const lon = u.lon ?? POR_DEFECTO.lon;
   const lugar = (u.zona || (u.lat == null ? POR_DEFECTO.lugar : 'tu lote')).slice(0, 40);
@@ -278,7 +282,7 @@ async function enviarAlertaDia(c: ConfNotif, u: Destinatario, turno: Turno, opci
   if (!dia) return { estado: 'sin_datos' as const };
 
   const m = motivos(c, dia);
-  if (!m.length && !opciones.prueba) return { estado: 'sin_alerta' as const };
+  if (!m.length && !opciones.prueba && !opciones.manual) return { estado: 'sin_alerta' as const };
   const { titulo, texto } = redactar(dia, m, turno, lugar, opciones.prueba);
 
   let imagen: string | undefined;
@@ -287,12 +291,14 @@ async function enviarAlertaDia(c: ConfNotif, u: Destinatario, turno: Turno, opci
     await imagenWa(p).catch(() => null);     // lista antes de que el celular la pida
     imagen = `${sitio(c)}${rutaImagen(p)}`;
   }
+  const ref = randomUUID();
   const r = await enviarPush(u.telefono, {
-    titulo, texto, tipo: 'alerta', imagen, acciones: acciones(c),
+    titulo, texto, tipo: 'alerta', imagen, acciones: acciones(c), ref,
     url: enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico')),
   });
   const error = r.enviados ? null : 'No llegó a ningún navegador (quitó el permiso o desinstaló)';
-  await registrarEnvio(u.telefono, opciones.prueba ? 'prueba' : 'alerta', titulo, texto, error, { turno, motivos: m, fecha: dia.fecha, mm: dia.mm, prob: dia.prob });
+  await registrarEnvio(u.telefono, opciones.prueba ? 'prueba' : opciones.manual ? 'pronostico' : 'alerta', titulo, texto, error,
+    { turno, motivos: m, fecha: dia.fecha, mm: dia.mm, prob: dia.prob }, ref);
   return { estado: error ? 'fallo' as const : 'enviada' as const, titulo, texto };
 }
 
@@ -319,16 +325,22 @@ export async function revisarAlertas() {
       ON CONFLICT DO NOTHING RETURNING dia::text`);
     if (!tomada) continue;
     corriendoAlertas = true;
-    void corrida(c, turno, tomada.dia).finally(() => { corriendoAlertas = false; });
+    void corrida(c, turno, tomada.dia, turno).finally(() => { corriendoAlertas = false; });
     return;
   }
 }
 
-async function corrida(c: ConfNotif, turno: Turno, dia: string) {
-  const r = { revisados: 0, enviadas: 0, sin_alerta: 0, tope: 0, fallos: 0, errores: [] as string[] };
+/** Revisión de todos los suscritos. manual: "Enviar pronóstico ahora" (a todos, llueva o no, sin máximo por día) */
+async function corrida(c: ConfNotif, turno: Turno, dia: string, claveTurno: string, manual?: { para: string }) {
+  const r = { revisados: 0, enviadas: 0, sin_alerta: 0, tope: 0, fallos: 0, errores: [] as string[], manual: !!manual, de: turno };
   try {
     const max = Math.max(Math.round(c.num('notif_max_por_dia', 1)), 1);
-    const lista = await query<Destinatario & { hoy: number }>(sql`
+    const lista = manual ? await query<Destinatario & { hoy: number }>(sql`
+      SELECT DISTINCT ON (p.telefono) p.telefono, u.nombre, u.zona, u.latitud AS lat, u.longitud AS lon, 0 AS hoy
+        FROM bot_clima.chat_web_push p
+        LEFT JOIN bot_clima.usuarios u ON u.telefono = p.telefono
+       WHERE ${audiencia(manual.para)}
+       ORDER BY p.telefono`) : await query<Destinatario & { hoy: number }>(sql`
       SELECT DISTINCT ON (p.telefono) p.telefono, u.nombre, u.zona, u.latitud AS lat, u.longitud AS lon,
              (SELECT count(*)::int FROM bot_clima.notif_envios e
                WHERE e.telefono = p.telefono AND e.tipo = 'alerta' AND e.ok
@@ -342,7 +354,8 @@ async function corrida(c: ConfNotif, turno: Turno, dia: string) {
       r.revisados++;
       if (u.hoy >= max) { r.tope++; continue; }
       try {
-        const x = await enviarAlertaDia(c, { ...u, lat: Number(u.lat), lon: Number(u.lon) }, turno);
+        const x = await enviarAlertaDia(c, { ...u, lat: u.lat == null ? null : Number(u.lat), lon: u.lon == null ? null : Number(u.lon) },
+          turno, { manual: !!manual });
         if (x.estado === 'enviada') r.enviadas++;
         else if (x.estado === 'fallo') r.fallos++;
         else r.sin_alerta++;
@@ -356,9 +369,97 @@ async function corrida(c: ConfNotif, turno: Turno, dia: string) {
   }
   await query(sql`
     UPDATE bot_clima.notif_corridas SET terminado_el = now(), resultado = ${JSON.stringify(r)}::jsonb
-     WHERE dia = ${dia}::date AND turno = ${turno}`).catch(() => {});
+     WHERE dia = ${dia}::date AND turno = ${claveTurno}`).catch(() => {});
   await registrarLog(r.errores.length ? 'aviso' : 'info', 'notificaciones',
-    `Alertas (${turno === 'tarde' ? 'tarde' : 'mañana'}): ${r.enviadas} enviadas de ${r.revisados} revisados`, r);
+    `${manual ? 'Pronóstico enviado a mano' : 'Alertas'} (${turno === 'tarde' ? 'mañana' : 'hoy'}): ${r.enviadas} enviadas de ${r.revisados}`, r);
+}
+
+/** Destinatarios de "Enviar pronóstico ahora" según a quién (todos los suscritos, plan vigente o pagados) */
+export async function contarParaPronostico() {
+  const [r] = await query<{ todos: number; vigentes: number; pagados: number }>(sql`
+    SELECT count(DISTINCT p.telefono)::int AS todos,
+           count(DISTINCT p.telefono) FILTER (WHERE u.cortesia OR u.vence_el >= bot_clima.hoy())::int AS vigentes,
+           count(DISTINCT p.telefono) FILTER (WHERE u.cortesia OR (u.vence_el >= bot_clima.hoy() AND u.estado = 'pagado'))::int AS pagados
+      FROM bot_clima.chat_web_push p LEFT JOIN bot_clima.usuarios u ON u.telefono = p.telefono`);
+  return r ?? { todos: 0, vigentes: 0, pagados: 0 };
+}
+
+/** "Enviar pronóstico ahora": a cada suscrito su pronóstico de hoy o mañana (en segundo plano) */
+export async function enviarPronosticoAhora(dia: 'hoy' | 'manana', para: 'todos' | 'vigentes' | 'pagados') {
+  if (corriendoAlertas) return { ok: false as const, error: 'Ya se está enviando una revisión de alertas. Espera a que termine (mira "Últimas revisiones").' };
+  const c = await confNotif();
+  const clave = `m${Date.now().toString(36)}`.slice(0, 10);
+  const [tomada] = await query<{ dia: string }>(sql`
+    INSERT INTO bot_clima.notif_corridas (dia, turno) VALUES (bot_clima.hoy(), ${clave}) RETURNING dia::text`);
+  corriendoAlertas = true;
+  void corrida(c, dia === 'manana' ? 'tarde' : 'manana', tomada!.dia, clave, { para }).finally(() => { corriendoAlertas = false; });
+  return { ok: true as const };
+}
+
+// ---------- Toques en las notificaciones ----------
+
+/** El celular avisa que tocaron la notificación (service worker → /alertas/toque) */
+export async function registrarToque(ref: string, accion: string) {
+  await query(sql`
+    INSERT INTO bot_clima.notif_toques (ref, telefono, tipo_envio, accion)
+    SELECT e.ref, e.telefono, e.tipo, ${accion.slice(0, 20)}
+      FROM bot_clima.notif_envios e
+     WHERE e.ref = ${ref}::uuid
+       AND NOT EXISTS (SELECT 1 FROM bot_clima.notif_toques t WHERE t.ref = e.ref AND t.creado_el > now() - interval '1 minute')`);
+}
+
+/** Cada minuto: a quien tocó y no envió el mensaje en N minutos, otra notificación (una por toque, máx. una por día) */
+export async function seguimientoToques() {
+  const c = await confNotif();
+  if (!c.bool('notif_seguimiento_activo', true)) return;
+  const minutos = Math.min(Math.max(Math.round(c.num('notif_seguimiento_minutos', 5)), 1), 180);
+  const filas = await query<{ id: number; telefono: string }>(sql`
+    UPDATE bot_clima.notif_toques t SET seguimiento_el = now()
+     WHERE t.id IN (
+       SELECT DISTINCT ON (x.telefono) x.id FROM bot_clima.notif_toques x
+        WHERE x.respondio_el IS NULL AND x.seguimiento_el IS NULL
+          AND x.tipo_envio IS DISTINCT FROM 'seguimiento'
+          AND x.creado_el <= now() - make_interval(mins => ${minutos}::int)
+          AND x.creado_el > now() - interval '3 hours'
+          AND NOT EXISTS (SELECT 1 FROM bot_clima.notif_envios e
+                           WHERE e.telefono = x.telefono AND e.tipo = 'seguimiento' AND e.creado_el > now() - interval '20 hours')
+        ORDER BY x.telefono, x.creado_el DESC
+        LIMIT 20)
+    RETURNING t.id, t.telefono`);
+  for (const f of filas) {
+    const titulo = c.txt('notif_seguimiento_titulo', '📩 Tu pronóstico está esperando');
+    const texto = c.txt('notif_seguimiento_texto', 'Toca aquí y luego Enviar en WhatsApp para recibir tu pronóstico.');
+    const ref = randomUUID();
+    const r = await enviarPush(f.telefono, {
+      titulo, texto, tipo: 'alerta', ref, acciones: acciones(c), url: enlaceWa(c, c.txt('notif_toque_texto', 'Ver pronóstico')),
+    }).catch(() => ({ enviados: 0 }));
+    await registrarEnvio(f.telefono, 'seguimiento', titulo, texto, r.enviados ? null : 'No llegó a ningún navegador', { toque: f.id }, ref);
+  }
+}
+
+export type ToqueNotif = {
+  id: number; telefono: string; nombre: string | null; usuario_id: number | null; tipo_envio: string | null; accion: string;
+  creado_el: string; respondio_el: string | null; seguimiento_el: string | null;
+};
+
+export async function resumenToques() {
+  const [r] = await query<{ toques: number; enviaron: number; no_enviaron: number; seguimientos: number; recuperados: number }>(sql`
+    SELECT count(*)::int AS toques,
+           count(*) FILTER (WHERE respondio_el IS NOT NULL)::int AS enviaron,
+           count(*) FILTER (WHERE respondio_el IS NULL AND creado_el < now() - interval '10 minutes')::int AS no_enviaron,
+           count(*) FILTER (WHERE seguimiento_el IS NOT NULL)::int AS seguimientos,
+           count(*) FILTER (WHERE seguimiento_el IS NOT NULL AND respondio_el > seguimiento_el)::int AS recuperados
+      FROM bot_clima.notif_toques WHERE creado_el > now() - interval '7 days'`);
+  return r ?? { toques: 0, enviaron: 0, no_enviaron: 0, seguimientos: 0, recuperados: 0 };
+}
+
+export async function listarToques(soloSinEnviar: boolean) {
+  return query<ToqueNotif>(sql`
+    SELECT t.id, t.telefono, u.nombre, u.id AS usuario_id, t.tipo_envio, t.accion, t.creado_el, t.respondio_el, t.seguimiento_el
+      FROM bot_clima.notif_toques t
+      LEFT JOIN bot_clima.usuarios u ON u.telefono = t.telefono
+     WHERE NOT ${soloSinEnviar}::boolean OR (t.respondio_el IS NULL AND t.creado_el < now() - interval '10 minutes')
+     ORDER BY t.creado_el DESC LIMIT 50`);
 }
 
 // ---------- Pruebas desde el panel ----------

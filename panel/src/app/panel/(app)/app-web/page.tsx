@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
-  BellRingIcon, CloudRainIcon, ExternalLinkIcon, FlaskConicalIcon, HistoryIcon, MegaphoneIcon, MessageCircleIcon,
+  BellRingIcon, CloudRainIcon, CloudSunIcon, HandIcon, ExternalLinkIcon, FlaskConicalIcon, HistoryIcon, MegaphoneIcon, MessageCircleIcon,
   MessagesSquareIcon, MonitorIcon, MousePointerClickIcon, SlidersHorizontalIcon, SmartphoneIcon, UsersIcon,
 } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
@@ -10,8 +10,9 @@ import {
 } from '@/lib/datos-app-web';
 import { listarConfig, type ConfigFila } from '@/lib/datos-config';
 import {
-  corridasNotif, historialNotif, resumenNotif, suscritosAlertas, tokenWhatsappGuardado,
+  contarParaPronostico, corridasNotif, historialNotif, listarToques, resumenNotif, resumenToques, suscritosAlertas, tokenWhatsappGuardado,
 } from '@/lib/notificaciones';
+import { EnviarPronostico } from '@/components/app-web/enviar-pronostico';
 import { FormGrupo } from '@/components/config/form-grupo';
 import { ProbarNotificaciones } from '@/components/app-web/probar-notificaciones';
 import { TokenWhatsapp } from '@/components/app-web/token-whatsapp';
@@ -29,16 +30,21 @@ export const metadata: Metadata = { title: 'App y notificaciones' };
 
 const PLATAFORMA: Record<string, string> = { android: 'Android', ios: 'iPhone', pc: 'Computadora' };
 const SEGMENTO: Record<string, string> = { avisos: 'Con notificaciones', alertas: 'Con alertas', instalada: 'App instalada', numero: 'Un número' };
-const TIPO_ENVIO: Record<string, string> = { invitacion: 'Invitación WhatsApp', alerta: 'Alerta', bienvenida: 'Bienvenida', prueba: 'Prueba' };
+const TIPO_ENVIO: Record<string, string> = {
+  invitacion: 'Invitación WhatsApp', alerta: 'Alerta', bienvenida: 'Bienvenida', prueba: 'Prueba', seguimiento: 'Seguimiento', pronostico: 'Pronóstico',
+};
+const ACCION: Record<string, string> = { cuerpo: 'La notificación', b1: 'Botón 1', b2: 'Botón 2' };
 const ESTADO_PLAN: Record<string, string> = { prueba: 'Prueba', pagado: 'Pagado', vencido: 'Vencido', cortesia: 'Cortesía' };
 
-export default async function AppWebPage({ searchParams }: { searchParams: Promise<{ ver?: string; q?: string }> }) {
+export default async function AppWebPage({ searchParams }: { searchParams: Promise<{ ver?: string; q?: string; toques?: string }> }) {
   await requerirSesion();
-  const { ver, q } = await searchParams;
+  const { ver, q, toques: verToques } = await searchParams;
+  const soloSinEnviar = verToques !== 'todos';
   const filtro: FiltroAppWeb = ver === 'instalada' || ver === 'avisos' ? ver : 'todos';
-  const [resumen, filas, destinatarios, historial, notif, envios, corridas, suscritos, token, config] = await Promise.all([
+  const [resumen, filas, destinatarios, historial, notif, envios, corridas, suscritos, token, config, paraPronostico, toques, listaToques] = await Promise.all([
     resumenAppWeb(), listarAppWeb(filtro, q ?? ''), contarDestinatarios(), historialDifusionesPush(),
     resumenNotif(), historialNotif(), corridasNotif(), suscritosAlertas(), tokenWhatsappGuardado(), listarConfig(),
+    contarParaPronostico(), resumenToques(), listarToques(soloSinEnviar),
   ]);
   const grupo = (g: string) => config.filter((f: ConfigFila) => f.grupo === g);
   const botones = config.filter((f) => /^notif_boton\d_titulo$/.test(f.clave)).map((f) => String(f.valor ?? '').trim()).filter(Boolean);
@@ -51,7 +57,7 @@ export default async function AppWebPage({ searchParams }: { searchParams: Promi
       />
 
       <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
-        {[['probar', 'Probar con mi número'], ['alertas', 'Clientes con alertas'], ['difusion', 'Enviar notificación'],
+        {[['probar', 'Probar con mi número'], ['pronostico', 'Enviar pronóstico'], ['toques', 'Tocaron sin enviar'], ['alertas', 'Clientes con alertas'], ['difusion', 'Enviar notificación'],
           ['invitacion', 'Invitación'], ['reglas', 'Alertas automáticas'], ['textos', 'Botones y textos'], ['historial', 'Historial'], ['chat', 'Chat web']]
           .map(([id, t]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-full border bg-card px-3 py-1.5 text-sm hover:bg-accent">{t}</a>)}
       </nav>
@@ -71,6 +77,82 @@ export default async function AppWebPage({ searchParams }: { searchParams: Promi
           <CardDescription>Recorre todo lo que vive el cliente, paso a paso, con tu propio celular. Las pruebas no cuentan para los límites.</CardDescription>
         </CardHeader>
         <CardContent><ProbarNotificaciones /></CardContent>
+      </Card>
+
+      <Card id="pronostico" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><CloudSunIcon className="size-4" /> Enviar pronóstico ahora</CardTitle>
+          <CardDescription>
+            A cada persona con notificaciones activas le llega <strong>su propio pronóstico</strong> (el de su lote; sin ubicación, el de Santa Cruz),
+            con la imagen y los botones a WhatsApp, llueva o no. Solo llega a quien activó las notificaciones; a los demás solo se les puede escribir por WhatsApp.
+          </CardDescription>
+        </CardHeader>
+        <CardContent><EnviarPronostico cantidades={paraPronostico} /></CardContent>
+      </Card>
+
+      <Card id="toques" className="mb-6 scroll-mt-20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><HandIcon className="size-4" /> Tocaron la notificación pero no enviaron</CardTitle>
+          <CardDescription>
+            Al tocar una notificación se abre WhatsApp con el texto listo; si en unos minutos no llega su mensaje, queda aquí.
+            Con el seguimiento encendido, le llega otra notificación para que lo envíe. Últimos 7 días.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-6">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            <StatCard titulo="Tocaron" valor={toques.toques} icon={HandIcon} />
+            <StatCard titulo="Enviaron el mensaje" valor={toques.enviaron} detalle={toques.toques ? `${Math.round((toques.enviaron / toques.toques) * 100)} %` : undefined} icon={MessageCircleIcon} tono="pagado" />
+            <StatCard titulo="No enviaron" valor={toques.no_enviaron} icon={MousePointerClickIcon} tono="vencido" />
+            <StatCard titulo="Seguimientos" valor={toques.seguimientos} icon={BellRingIcon} tono="aviso" />
+            <StatCard titulo="Recuperados" valor={toques.recuperados} detalle="enviaron después del seguimiento" icon={CloudRainIcon} tono="prueba" />
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-sm">
+            <Link href="/panel/app-web#toques" className={`rounded-full border px-3 py-1 ${soloSinEnviar ? 'bg-accent font-medium' : ''}`}>Solo los que no enviaron</Link>
+            <Link href="/panel/app-web?toques=todos#toques" className={`rounded-full border px-3 py-1 ${!soloSinEnviar ? 'bg-accent font-medium' : ''}`}>Todos los toques</Link>
+          </div>
+
+          {listaToques.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">{soloSinEnviar ? 'Nadie quedó sin enviar. 👍' : 'Todavía nadie tocó una notificación.'}</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Cliente</TableHead>
+                    <TableHead>Tocó</TableHead>
+                    <TableHead>En</TableHead>
+                    <TableHead>Envió el mensaje</TableHead>
+                    <TableHead>Seguimiento</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {listaToques.map((t) => (
+                    <TableRow key={t.id}>
+                      <TableCell className="whitespace-nowrap">
+                        {t.usuario_id ? <Link href={`/panel/usuarios/${t.usuario_id}`} className="font-medium hover:underline">{t.nombre ?? 'Sin nombre'}</Link> : <span className="text-muted-foreground">No registrado</span>}
+                        <span className="block text-xs tabular-nums text-muted-foreground">{fmtTelefono(t.telefono)}</span>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap" title={fmtFechaHora(t.creado_el)}>
+                        {fmtRelativo(t.creado_el)}
+                        <span className="block text-xs text-muted-foreground">{TIPO_ENVIO[t.tipo_envio ?? ''] ?? t.tipo_envio ?? ''}</span>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{ACCION[t.accion] ?? t.accion}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {t.respondio_el ? <span className="text-estado-pagado">Sí · {fmtRelativo(t.respondio_el)}</span> : <span className="text-estado-vencido">No</span>}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{t.seguimiento_el ? `Enviado ${fmtRelativo(t.seguimiento_el)}` : '—'}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          <div className="border-t pt-5">
+            <FormGrupo grupo="push_seguimiento" filas={grupo('push_seguimiento')} />
+          </div>
+        </CardContent>
       </Card>
 
       <Card id="alertas" className="mb-6 scroll-mt-20">
@@ -154,10 +236,13 @@ export default async function AppWebPage({ searchParams }: { searchParams: Promi
               <p className="text-sm font-medium">Últimas revisiones</p>
               <ul className="grid gap-1 text-sm text-muted-foreground">
                 {corridas.map((c) => {
-                  const r = (c.resultado ?? {}) as { revisados?: number; enviadas?: number; fallos?: number; errores?: string[] };
+                  const r = (c.resultado ?? {}) as { revisados?: number; enviadas?: number; fallos?: number; errores?: string[]; manual?: boolean; de?: string };
+                  const nombre = r.manual || c.turno.startsWith('m')
+                    ? `envío manual del pronóstico${r.de ? ` de ${r.de === 'tarde' ? 'mañana' : 'hoy'}` : ''}`
+                    : `aviso de la ${c.turno === 'tarde' ? 'tarde' : 'mañana'}`;
                   return (
                     <li key={`${c.dia}-${c.turno}`}>
-                      <span className="text-foreground">{fmtFechaHora(c.creado_el)}</span> · aviso de la {c.turno === 'tarde' ? 'tarde' : 'mañana'} ·{' '}
+                      <span className="text-foreground">{fmtFechaHora(c.creado_el)}</span> · {nombre} ·{' '}
                       {c.terminado_el ? <>{r.enviadas ?? 0} enviada(s) de {r.revisados ?? 0} revisado(s){r.fallos ? ` · ${r.fallos} con error` : ''}</> : 'en curso…'}
                       {r.errores?.length ? <span className="block text-xs text-estado-vencido">{r.errores[0]}</span> : null}
                     </li>

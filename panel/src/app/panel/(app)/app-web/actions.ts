@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { requerirSesion } from '@/lib/auth';
 import { query, registrarLog, sql } from '@/lib/db';
 import { difundirPush } from '@/lib/chat-push';
-import { enviarInvitacion, extrasWhatsapp, probarAlerta, rutaAlertas } from '@/lib/notificaciones';
+import { enviarInvitacion, enviarPronosticoAhora, extrasWhatsapp, probarAlerta, rutaAlertas } from '@/lib/notificaciones';
 import { telefonosConAvisos } from '@/lib/datos-app-web';
 import { normalizarTelefono } from '@/lib/campanas/telefono';
 import type { Resultado } from '@/app/panel/(app)/usuarios/actions';
@@ -109,4 +109,15 @@ export async function guardarTokenWhatsapp(token: string): Promise<Resultado> {
   await registrarLog('info', 'panel:app-web', t ? 'Token de WhatsApp guardado' : 'Token de WhatsApp borrado', { admin: sesion.usuario });
   revalidatePath('/panel/app-web');
   return { ok: true, mensaje: t ? 'Token guardado.' : 'Token borrado.' };
+}
+
+/** "Enviar pronóstico ahora": a cada suscrito su propio pronóstico (corre en segundo plano) */
+export async function enviarPronosticoATodos(dia: 'hoy' | 'manana', para: 'todos' | 'vigentes' | 'pagados'): Promise<Resultado> {
+  const sesion = await requerirSesion();
+  if (!['hoy', 'manana'].includes(dia) || !['todos', 'vigentes', 'pagados'].includes(para)) return { ok: false, error: 'Datos inválidos.' };
+  const r = await enviarPronosticoAhora(dia, para);
+  if (!r.ok) return r;
+  await registrarLog('info', 'panel:app-web', 'Pronóstico enviado a mano', { dia, para, admin: sesion.usuario });
+  revalidatePath('/panel/app-web');
+  return { ok: true, mensaje: 'Enviando… cada persona recibe su pronóstico en unos minutos. El resultado aparece en Alertas automáticas → Últimas revisiones.' };
 }

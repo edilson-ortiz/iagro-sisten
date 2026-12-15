@@ -23,7 +23,7 @@ self.addEventListener('push', (e) => {
     vibrate: VIBRAR,
     requireInteraction: d.tipo === 'alerta',
     actions: acciones.slice(0, max).map((a) => ({ action: a.accion, title: a.titulo })),
-    data: { url: d.url || '/', acciones },
+    data: { url: d.url || '/', acciones, ref: d.ref || null },
   }));
 });
 
@@ -45,10 +45,15 @@ const abrir = (url) => {
   return self.clients.openWindow(app).catch(() => self.clients.openWindow(url));
 };
 
+// Avisa al panel que tocaron la notificación (para saber quién tocó pero no envió el mensaje en WhatsApp)
+const avisarToque = (ref, accion) => (ref
+  ? fetch('/alertas/toque', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, accion }), keepalive: true }).catch(() => {})
+  : Promise.resolve());
+
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const datos = e.notification.data || {};
   const accion = e.action && (datos.acciones || []).find((a) => a.accion === e.action);
   const url = (accion && accion.url) || datos.url || '/';
-  e.waitUntil(abrir(url));
+  e.waitUntil(Promise.all([abrir(url), avisarToque(datos.ref, e.action || 'cuerpo')]));
 });

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cicloDifusiones } from '@/lib/campanas/trabajador';
 import { revisarPedidos } from '@/lib/cobro-wa';
-import { invitarPendientes, revisarAlertas } from '@/lib/notificaciones';
+import { invitarPendientes, revisarAlertas, seguimientoToques } from '@/lib/notificaciones';
 
 /**
  * Lo llama el propio panel cada 15 s (src/instrumentation.ts) con un token que solo existe en este proceso.
@@ -18,6 +18,7 @@ async function pedidosCadaMinuto() {
   // Notificaciones: invitación a los N minutos de consultar y alertas a la hora de cada turno (corren aparte)
   try { await invitarPendientes(); } catch (err) { console.error('[notificaciones] invitaciones', (err as Error).message); }
   try { await revisarAlertas(); } catch (err) { console.error('[notificaciones] alertas', (err as Error).message); }
+  try { await seguimientoToques(); } catch (err) { console.error('[notificaciones] seguimiento', (err as Error).message); }
 }
 
 export async function POST(req: Request) {
