@@ -69,11 +69,11 @@ export async function probarInvitacionWa(numero: string): Promise<Resultado> {
 }
 
 /** Probar con mi número: una alerta con el pronóstico real de mañana (aunque no se cumpla ninguna regla) */
-export async function probarAlertaPush(numero: string): Promise<Resultado> {
+export async function probarAlertaPush(numero: string, abrir?: 'directo' | 'pantalla'): Promise<Resultado> {
   await requerirSesion();
   const tel = numeroPrueba(numero);
   if (!tel) return { ok: false, error: 'Escribe un número válido (ej. 76098116).' };
-  const r = await probarAlerta(tel);
+  const r = await probarAlerta(tel, abrir === 'directo' || abrir === 'pantalla' ? abrir : undefined);
   revalidatePath('/panel/app-web');
   return r.ok ? { ok: true, mensaje: r.mensaje } : { ok: false, error: r.error };
 }

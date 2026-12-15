@@ -23,7 +23,7 @@ self.addEventListener('push', (e) => {
     vibrate: VIBRAR,
     requireInteraction: d.tipo === 'alerta',
     actions: acciones.slice(0, max).map((a) => ({ action: a.accion, title: a.titulo })),
-    data: { url: d.url || '/', acciones, ref: d.ref || null },
+    data: { url: d.url || '/', acciones, ref: d.ref || null, abrir: d.abrir || 'pantalla' },
   }));
 });
 
@@ -35,8 +35,14 @@ self.addEventListener('push', (e) => {
 const avisarToque = (ref, accion) => (ref
   ? fetch('/alertas/toque', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref, accion }), keepalive: true }).catch(() => {})
   : Promise.resolve());
-function aWhatsapp(url) {
+// abrir = 'directo' (configuración "Al tocar la notificación"): se abre wa.me tal cual. Si Chrome lo pasa a la app es
+// 1 toque; si no, Chrome muestra la página de WhatsApp y pregunta "¿Continuar?".
+function aWhatsapp(url, abrir) {
   try {
+    if (abrir === 'directo') {
+      const d = new URL(url, self.location.origin);
+      if (/^(wa\.me|api\.whatsapp\.com)$/.test(d.hostname)) return d.href;
+    }
     const u = new URL(url, self.location.origin);
     if (/^(wa\.me|api\.whatsapp\.com)$/.test(u.hostname)) return `/alertas/wa/abrir?t=${encodeURIComponent(u.searchParams.get('text') || '')}`;
     if (u.origin === self.location.origin && u.pathname === '/alertas/wa') return `/alertas/wa/abrir?t=${encodeURIComponent(u.searchParams.get('t') || '')}`;
@@ -49,6 +55,6 @@ self.addEventListener('notificationclick', (e) => {
   const datos = e.notification.data || {};
   const accion = e.action && (datos.acciones || []).find((a) => a.accion === e.action);
   const url = (accion && accion.url) || datos.url || '/';
-  const abrir = self.clients.openWindow(aWhatsapp(url) || url);
+  const abrir = self.clients.openWindow(aWhatsapp(url, datos.abrir) || url);
   e.waitUntil(Promise.all([abrir.catch(() => null), avisarToque(datos.ref, e.action || 'cuerpo')]));
 });

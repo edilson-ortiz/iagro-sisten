@@ -59,6 +59,7 @@ export type Aviso = {
   titulo: string; texto: string; tipo: 'chat' | 'difusion' | 'alerta';
   url?: string; imagen?: string; acciones?: { accion: string; titulo: string; url: string }[];
   ref?: string;   // para saber si la tocaron (/alertas/toque)
+  abrir?: 'directo' | 'pantalla';   // cómo se abre WhatsApp al tocarla (configuración notif_modo_apertura)
 };
 
 /** Envía el aviso a cada navegador suscrito del teléfono. Devuelve cuántos llegaron y cuántos fallaron. */

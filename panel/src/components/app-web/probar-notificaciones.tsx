@@ -33,8 +33,8 @@ export function ProbarNotificaciones() {
     if (r.ok) toast.success(r.mensaje); else toast.error(r.error);
   });
 
-  const alerta = () => correr('alerta', async () => {
-    const r = await probarAlertaPush(numero);
+  const alerta = (modo: 'directo' | 'pantalla') => correr(`alerta-${modo}`, async () => {
+    const r = await probarAlertaPush(numero, modo);
     if (r.ok) toast.success(r.mensaje); else toast.error(r.error);
   });
 
@@ -80,9 +80,12 @@ export function ProbarNotificaciones() {
         <li className="grid content-between gap-3 rounded-xl border p-4">
           <div>
             <p className="font-medium">3. Alerta de prueba</p>
-            <p className="mt-1 text-sm text-muted-foreground">Con el pronóstico real de mañana de su lote, aunque no llueva. Toca la notificación o un botón: se abre WhatsApp con el texto listo.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Con el pronóstico real de mañana de su lote, aunque no llueva. Envía una de cada modo y compara al tocarla. Solo cambia esta prueba, no lo que reciben los clientes.</p>
           </div>
-          <Button disabled={sin} onClick={alerta}><Icono q="alerta" I={BellRingIcon} /> Enviar alerta</Button>
+          <div className="grid gap-2">
+            <Button disabled={sin} onClick={() => alerta('directo')}><Icono q="alerta-directo" I={BellRingIcon} /> Alerta · Directo (1 toque)</Button>
+            <Button variant="outline" disabled={sin} onClick={() => alerta('pantalla')}><Icono q="alerta-pantalla" I={BellRingIcon} /> Alerta · Pantalla verde</Button>
+          </div>
         </li>
       </ol>
     </div>
