@@ -12,6 +12,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [p] = await query<{ qr: Buffer | null; qr_tipo: string | null }>(sql`SELECT qr, qr_tipo FROM bot_clima.planes WHERE id = ${Number(id)}`);
   if (!p?.qr) return new Response('Este plan no tiene QR', { status: 404 });
   return new Response(new Uint8Array(p.qr), {
-    headers: { 'content-type': p.qr_tipo ?? 'image/png', 'content-length': String(p.qr.length), 'cache-control': 'public, max-age=300' },
+    headers: { 'content-type': p.qr_tipo ?? 'image/png', 'content-length': String(p.qr.length), 'cache-control': 'no-cache' },
   });
 }

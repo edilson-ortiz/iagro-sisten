@@ -11,7 +11,7 @@ import { confNotif, enviarWhatsapp } from '@/lib/notificaciones';
  * no se reintentan (quedan con su error en esa tabla).
  */
 
-type Plan = { id: number; nombre: string; dias: number; monto: number; destacado: boolean; qr: boolean; por_mes: number | null; boton: string };
+type Plan = { id: number; qr_v?: number; nombre: string; dias: number; monto: number; destacado: boolean; qr: boolean; por_mes: number | null; boton: string };
 type Pendiente = { telefono: string; nombre: string | null; vence_el: string; dias: number; ventana: boolean; tipo: string };
 
 const precio = (n: number) => `Bs ${Number(n).toLocaleString('es-BO', { maximumFractionDigits: 2 })}`;
@@ -73,7 +73,7 @@ export async function recordatoriosPlan() {
         const botones = [...planes].sort((a, b) => Number(b.destacado) - Number(a.destacado)).slice(0, 3)
           .map((p, i) => ({ type: 'reply', reply: { id: `p${i + 1}`, title: p.boton } }));
         await enviarWhatsapp(c, u.telefono, conQr && botones.length
-          ? { type: 'interactive', interactive: { type: 'button', header: { type: 'image', image: { link: `${sitio}/panel/api/whatsapp/qr/${conQr.id}` } }, body: { text: texto.slice(0, 1024) }, action: { buttons: botones } } }
+          ? { type: 'interactive', interactive: { type: 'button', header: { type: 'image', image: { link: `${sitio}/panel/api/whatsapp/qr/${conQr.id}?v=${conQr.qr_v ?? ''}` } }, body: { text: texto.slice(0, 1024) }, action: { buttons: botones } } }
           : { type: 'text', text: { body: texto, preview_url: false } });
         r.servicio++;
       } else if (cfg.plantilla.trim()) {
