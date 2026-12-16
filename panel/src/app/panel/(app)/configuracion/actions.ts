@@ -94,6 +94,9 @@ export async function guardarConfig(cambios: Record<string, string | boolean>): 
         if (LARGO[clave] && t.trim().length > LARGO[clave]) return { ok: false, error: `"${f.etiqueta}" puede tener como máximo ${LARGO[clave]} caracteres.` };
         if (clave === 'notif_invitar_boton' && !t.trim()) return { ok: false, error: 'El botón de la invitación necesita un texto.' };
         if (clave === 'notif_invitar_imagen_url' && t.trim() && !/^https:\/\/\S+$/.test(t.trim())) return { ok: false, error: 'La imagen debe ser una dirección que empiece con https://' };
+        if ((clave === 'atencion_semana' || clave === 'atencion_sabado') && t.trim() && !/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(t.trim())) return { ok: false, error: `"${f.etiqueta}" va como 08:00-19:00 (vacío = no se atiende).` };
+        if (clave === 'recordatorio_dias' && !/^\s*(\d{1,2}\s*(,\s*\d{1,2}\s*)*)?$/.test(t)) return { ok: false, error: 'Los días del recordatorio van separados por coma, ej. 7,3,1.' };
+        if (clave === 'recordatorio_plantilla' && t.trim() && !/^[a-z0-9_]{1,512}$/.test(t.trim())) return { ok: false, error: 'El nombre de la plantilla va en minúsculas, sin espacios (ej. recordatorio_plan), como aparece en Meta.' };
         if (clave === 'whatsapp_numero' && !/^\d{10,15}$/.test(t.trim())) return { ok: false, error: 'El número de WhatsApp va con código de país y sin +, ej. 59176762207.' };
         valor = t.trim();
       }

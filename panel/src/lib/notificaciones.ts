@@ -126,7 +126,7 @@ async function registrarEnvio(tel: string, tipo: TipoEnvio,
 
 // ---------- 1. Invitación por WhatsApp ----------
 
-async function enviarWhatsapp(c: ConfNotif, tel: string, mensaje: Record<string, unknown>) {
+export async function enviarWhatsapp(c: ConfNotif, tel: string, mensaje: Record<string, unknown>) {
   const token = c.txt('whatsapp_api_token').replace(/^Bearer\s+/i, '').trim();
   const id = c.txt('whatsapp_phone_number_id');
   if (!token || !id) throw new Error('Falta el token de WhatsApp (App y notificaciones → Token de WhatsApp).');
