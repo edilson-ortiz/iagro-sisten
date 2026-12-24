@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import {
-  BellRingIcon, CloudRainIcon, CreditCardIcon, GlobeIcon, MegaphoneIcon, MessageSquareTextIcon, PlugIcon, WalletIcon, WebhookIcon,
+  BellRingIcon, BrainCircuitIcon, CloudRainIcon, CreditCardIcon, GlobeIcon, MegaphoneIcon, MessageSquareTextIcon, PlugIcon, WalletIcon, WebhookIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
+import { opcionesPaises } from '@/lib/datos-paises';
 import { leerConfig, listarConfig, listarPlanes, type ConfigFila } from '@/lib/datos-config';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Encabezado } from '@/components/shell';
@@ -12,6 +13,8 @@ import { FormGrupo } from '@/components/config/form-grupo';
 import { Planes } from '@/components/config/planes';
 import { fmtFechaHora } from '@/lib/utils';
 import { MODULOS } from '@/lib/modulos';
+import { ClaveGroq } from '@/components/config/clave-groq';
+import { query, sql } from '@/lib/db';
 
 export const metadata: Metadata = { title: 'Configuración' };
 
@@ -21,6 +24,7 @@ const GRUPOS: { id: string; titulo: string; descripcion: string; icon: LucideIco
   { id: 'suscripcion', titulo: 'Suscripción', descripcion: 'Prueba gratis y días por pago.', icon: WalletIcon },
   { id: 'vencimientos', titulo: 'Vencimientos', descripcion: 'Control diario y aviso antes de vencer.', icon: BellRingIcon },
   { id: 'whatsapp', titulo: 'WhatsApp y Chatwoot', descripcion: 'Cuenta, inbox y nombres de las plantillas aprobadas por Meta.', icon: MessageSquareTextIcon },
+  { id: 'ia', titulo: 'Agente con IA', descripcion: 'El bot de WhatsApp responde con inteligencia artificial (Groq) y entiende notas de voz.', icon: BrainCircuitIcon },
   { id: 'mensajes', titulo: 'Mensajes del bot', descripcion: 'Textos que envía el bot. Puedes usar las variables indicadas.', icon: MessageSquareTextIcon },
   { id: 'integraciones', titulo: 'Integraciones', descripcion: 'Conexión del panel con los flujos de n8n.', icon: PlugIcon },
   { id: 'general', titulo: 'General', descripcion: 'Zona horaria del sistema.', icon: GlobeIcon },
@@ -31,11 +35,18 @@ const esDeDifusiones = (clave: string) => /^(difusion_|plantilla_difusion|n8n_)/
 
 export default async function ConfiguracionPage() {
   await requerirSesion();
-  const [config, planes, token, h] = await Promise.all([listarConfig(), listarPlanes(), leerConfig<string>('chatwoot_webhook_token'), headers()]);
+  const [config, planes, token, h, [groq], paises] = await Promise.all([
+    listarConfig(), listarPlanes(), leerConfig<string>('chatwoot_webhook_token'), headers(),
+    query<{ fin: string }>(sql`SELECT right(bot_clima.cfg_texto('groq_api_key', ''), 4) AS fin`).catch(() => [] as { fin: string }[]),
+    opcionesPaises(),
+  ]);
+  // La clave de Groq tiene su propio recuadro (se prueba antes de guardar)
+  const finClave = groq?.fin || (process.env.GROQ_API_KEY ? `${process.env.GROQ_API_KEY.slice(-4)} (servidor)` : '');
   const webhook = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('x-forwarded-host') ?? h.get('host')}/panel/api/chatwoot/webhook?token=${token ?? ''}`;
   const porGrupo = new Map<string, ConfigFila[]>();
   for (const f of config) {
     if (!MODULOS.difusiones && esDeDifusiones(f.clave)) continue;
+    if (f.clave === 'groq_api_key') continue;
     porGrupo.set(f.grupo, [...(porGrupo.get(f.grupo) ?? []), f]);
   }
   const ultima = config.reduce<ConfigFila | null>((a, f) => (!a || f.updated_at > a.updated_at ? f : a), null);
@@ -61,12 +72,13 @@ export default async function ConfiguracionPage() {
             <CardTitle className="flex items-center gap-2"><CreditCardIcon className="size-4" /> Planes</CardTitle>
             <CardDescription>Aparecen al marcar un pago. El cobro es manual; el panel solo registra.</CardDescription>
           </CardHeader>
-          <CardContent><Planes planes={planes} /></CardContent>
+          <CardContent><Planes planes={planes} paises={paises} /></CardContent>
         </Card>
 
         {GRUPOS.slice(MODULOS.difusiones ? 2 : 1).map((g) => porGrupo.has(g.id) && (
           <Grupo key={g.id} g={g} filas={porGrupo.get(g.id)!}>
             {g.id === 'whatsapp' && <WebhookPanel url={webhook} />}
+            {g.id === 'ia' && <ClaveGroq fin={finClave} />}
           </Grupo>
         ))}
       </div>

@@ -151,7 +151,7 @@ export function FormGrupo({ grupo, filas }: { grupo: string; filas: ConfigFila[]
                     </p>
                   )}
                   {f.descripcion && <p className="text-xs text-muted-foreground">{f.descripcion}</p>}
-                  {largo && !f.clave.startsWith('notif_') && <p className="text-xs text-muted-foreground">Variables: {'{nombre}'} {'{zona}'} {'{dias}'} {'{vence_el}'} · *negrita* _cursiva_</p>}
+                  {largo && !f.clave.startsWith('notif_') && !f.clave.startsWith('ia_') && <p className="text-xs text-muted-foreground">Variables: {'{nombre}'} {'{zona}'} {'{dias}'} {'{vence_el}'} · *negrita* _cursiva_</p>}
                 </>
               )}
             </div>

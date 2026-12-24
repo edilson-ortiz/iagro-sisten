@@ -31,7 +31,7 @@ export function cargarFuentes() {
   return fuentes;
 }
 
-const clave = (p: ParamsImagen) => [p.lat, p.lon, p.lugar, p.general, p.hora].join('|');
+const clave = (p: ParamsImagen) => [p.lat, p.lon, p.lugar, p.general, p.hora, p.idioma ?? 'es'].join('|');
 
 async function dibujar(p: ParamsImagen): Promise<Imagen> {
   const lat = Number(p.lat);
@@ -44,7 +44,7 @@ async function dibujar(p: ParamsImagen): Promise<Imagen> {
     cargarFuentes().catch(() => []),
   ]);
   const png = Buffer.from(await new ImageResponse(
-    <ImagenTarjeta dias={dias} ahora={ahora} lugar={p.lugar || 'Tu ubicación'} general={general} lat={lat} lon={lon} mosaico={mosaico} />,
+    <ImagenTarjeta dias={dias} ahora={ahora} lugar={p.lugar || (p.idioma === 'pt' ? 'Sua localização' : 'Tu ubicación')} general={general} lat={lat} lon={lon} mosaico={mosaico} idioma={p.idioma ?? 'es'} />,
     { width: ANCHO, height: ALTO, fonts: letras },
   ).arrayBuffer());
   return aJpeg(png);

@@ -35,7 +35,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Mensaje que el cliente escribe por WhatsApp. Acepta los dos avisos de Chatwoot:\n//  - Webhook (Integraciones → Webhooks, \"Mensaje creado\"): el cuerpo es el mensaje.\n//  - Automatización (\"Enviar evento de webhook\"): el cuerpo es la conversación, con su último mensaje en messages[].\nconst b = $json.body || {};\nlet conv, msg;\nif (b.event === 'message_created') {\n  conv = b.conversation || {};\n  msg = b;\n} else if (b.event === 'automation_event.message_created') {\n  // Solo \"mensaje creado\": la automatización también avisa cambios de estado, asignaciones, etc.\n  conv = b;\n  msg = (b.messages || [])[(b.messages || []).length - 1] || {};\n} else {\n  return [];\n}\nif (!(msg.message_type === 'incoming' || msg.message_type === 0) || msg.private === true) return [];\nif (conv.channel !== 'Channel::Whatsapp') return [];\n\n// Botones de la plantilla de alertas (\"Dejar de recibir\", \"ALTA\"…): los atiende \"IAGRO · Seguimiento de estados\"\nconst t = String(msg.content || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^[^a-z0-9]+/, '').trim();\nif (/^(dejar de recibir|no recibir alertas|desactivar alertas|activar alertas|recibir alertas|alta|solo lluvias fuertes|lluvias fuertes)$/.test(t)) return [];\n\n// Un agente atiende el chat en Chatwoot: etiqueta \"humano\", o asignado y abierto en las últimas 6 h\nconst etiquetas = (conv.labels || []).map((x) => String(x).toLowerCase());\nif (etiquetas.includes('humano')) return [];\nif (conv.meta?.assignee && Number(conv.agent_last_seen_at || 0) * 1000 > Date.now() - 6 * 3600 * 1000) return [];\n\nconst sender = conv.meta?.sender || b.sender || {};\nconst telefono = String(sender.phone_number || '').replace(/\\D/g, '');\nif (telefono.length < 8 || !conv.id) return [];\n// El mismo mensaje no se responde dos veces (Chatwoot puede avisar por webhook y por automatización)\nconst memoria = $getWorkflowStaticData('global');\nconst idMensaje = String(msg.id || '');\nif (idMensaje) {\n  memoria.atendidos = memoria.atendidos || {};\n  if (memoria.atendidos[idMensaje]) return [];\n  memoria.atendidos[idMensaje] = Date.now();\n  const lista = Object.entries(memoria.atendidos);\n  if (lista.length > 500) for (const [k] of lista.sort((a, b) => a[1] - b[1]).slice(0, lista.length - 500)) delete memoria.atendidos[k];\n}\n// Foto o archivo (posible comprobante de pago)\nconst adjunto = (msg.attachments || []).some((a) => a.file_type === 'image' || a.file_type === 'file');\n// \"Lluvia para Montero\", \"pronóstico en San Julián\": el lugar se busca por nombre (no si es \"para mañana\", \"en la noche\"…)\nconst tx = String(msg.content || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[¿?¡!.,;:]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst ml = tx.match(/(?:lluvia|llueve|llover\\w*|llovi\\w*|pronostico|clima|tiempo)\\s+(?:para|en|de)\\s+([a-zñ][a-zñ ]{2,40})$/);\nconst lugarPedido = ml && !/^(la|el|los|las|mi|mis|tu|su|esta|este|estos|estas|hoy|manana|noche|tarde|semana|zona|lote|campo|parcela|aqui|aca|casa|ahora|rato|dias?|proxim\\w*)\\b/.test(ml[1]) ? ml[1].trim() : null;\n// Ubicación compartida con 📎 (o con el botón \"Enviar ubicación\")\nconst loc = (msg.attachments || []).find((a) => a.file_type === 'location' && a.coordinates_lat != null);\nreturn [{ json: {\n  telefono,\n  conversation_id: conv.id,\n  nombre_whatsapp: String(sender.name || '').trim(),\n  texto: String(msg.content || ''),\n  lat: loc ? Number(loc.coordinates_lat) : null,\n  lon: loc ? Number(loc.coordinates_long) : null,\n  etiquetas: (conv.labels || []).map((x) => String(x)),\n  adjunto,\n  lugar_pedido: lugarPedido,\n} }];"
+        "jsCode": "// Mensaje que el cliente escribe por WhatsApp. Acepta los dos avisos de Chatwoot:\n//  - Webhook (Integraciones → Webhooks, \"Mensaje creado\"): el cuerpo es el mensaje.\n//  - Automatización (\"Enviar evento de webhook\"): el cuerpo es la conversación, con su último mensaje en messages[].\nconst b = $json.body || {};\nlet conv, msg;\nif (b.event === 'message_created') {\n  conv = b.conversation || {};\n  msg = b;\n} else if (b.event === 'automation_event.message_created') {\n  // Solo \"mensaje creado\": la automatización también avisa cambios de estado, asignaciones, etc.\n  conv = b;\n  msg = (b.messages || [])[(b.messages || []).length - 1] || {};\n} else {\n  return [];\n}\nif (!(msg.message_type === 'incoming' || msg.message_type === 0) || msg.private === true) return [];\nif (conv.channel !== 'Channel::Whatsapp') return [];\n\n// Botones de la plantilla de alertas (\"Dejar de recibir\", \"ALTA\"…): los atiende \"IAGRO · Seguimiento de estados\"\nconst t = String(msg.content || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^[^a-z0-9]+/, '').trim();\nif (/^(dejar de recibir|no recibir alertas|desactivar alertas|activar alertas|recibir alertas|alta|solo lluvias fuertes|lluvias fuertes)$/.test(t)) return [];\n\n// Un agente atiende el chat en Chatwoot: etiqueta \"humano\", o asignado y abierto en las últimas 6 h\nconst etiquetas = (conv.labels || []).map((x) => String(x).toLowerCase());\nif (etiquetas.includes('humano')) return [];\nif (conv.meta?.assignee && Number(conv.agent_last_seen_at || 0) * 1000 > Date.now() - 6 * 3600 * 1000) return [];\n\nconst sender = conv.meta?.sender || b.sender || {};\nconst telefono = String(sender.phone_number || '').replace(/\\D/g, '');\nif (telefono.length < 8 || !conv.id) return [];\n// El mismo mensaje no se responde dos veces (Chatwoot puede avisar por webhook y por automatización)\nconst memoria = $getWorkflowStaticData('global');\nconst idMensaje = String(msg.id || '');\nif (idMensaje) {\n  memoria.atendidos = memoria.atendidos || {};\n  if (memoria.atendidos[idMensaje]) return [];\n  memoria.atendidos[idMensaje] = Date.now();\n  const lista = Object.entries(memoria.atendidos);\n  if (lista.length > 500) for (const [k] of lista.sort((a, b) => a[1] - b[1]).slice(0, lista.length - 500)) delete memoria.atendidos[k];\n}\n// Foto o archivo (posible comprobante de pago)\nconst adjunto = (msg.attachments || []).some((a) => a.file_type === 'image' || a.file_type === 'file');\n// Nota de voz: la pasa a texto el panel (nodo \"Transcribir voz (panel)\")\nconst audio = (msg.attachments || []).find((a) => a.file_type === 'audio' && (a.data_url || a.file_url));\n// Ubicación compartida con 📎 (o con el botón \"Enviar ubicación\")\nconst loc = (msg.attachments || []).find((a) => a.file_type === 'location' && a.coordinates_lat != null);\nreturn [{ json: {\n  telefono,\n  conversation_id: conv.id,\n  nombre_whatsapp: String(sender.name || '').trim(),\n  texto: String(msg.content || ''),\n  lat: loc ? Number(loc.coordinates_lat) : null,\n  lon: loc ? Number(loc.coordinates_long) : null,\n  etiquetas: (conv.labels || []).map((x) => String(x)),\n  adjunto,\n  audio_url: audio ? String(audio.data_url || audio.file_url) : '',\n} }];"
       },
       "name": "Mensaje entrante",
       "type": "n8n-nodes-base.code",
@@ -79,7 +79,7 @@
           "conditions": [
             {
               "id": "cond-enlace",
-              "leftValue": "={{ /(https?:\\/\\/|geo:|\\d{1,2}\\.\\d{3,}|°)/i.test($('Mensaje entrante').first().json.texto || '') || !!$('Mensaje entrante').first().json.lugar_pedido }}",
+              "leftValue": "={{ /(https?:\\/\\/|geo:|\\d{1,2}\\.\\d{3,}|°)/i.test($('Mensaje').first().json.texto || '') || !!$('Mensaje').first().json.lugar_pedido }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -96,7 +96,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        660,
+        1320,
         0
       ],
       "id": "d4c2b1a0-0005-4c00-9000-000000000005"
@@ -116,7 +116,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ texto: $('Mensaje entrante').first().json.texto, lugar: $('Mensaje entrante').first().json.lugar_pedido || '' }) }}",
+        "jsonBody": "={{ JSON.stringify({ texto: $('Mensaje').first().json.texto, lugar: $('Mensaje').first().json.lugar_pedido || '', telefono: $('Mensaje').first().json.telefono }) }}",
         "options": {
           "timeout": 30000
         }
@@ -125,7 +125,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        880,
+        1540,
         -120
       ],
       "onError": "continueRegularOutput",
@@ -133,13 +133,13 @@
     },
     {
       "parameters": {
-        "jsCode": "// Intención del mensaje, con reglas (sin IA). Los botones se reconocen por su título.\r\nconst m0 = $('Mensaje entrante').first().json;\r\nconst memoria = $getWorkflowStaticData('global');\r\n// Ubicación en un enlace (Google Maps, Waze, Apple…), escrita, o un lugar por nombre (\"lluvia para Montero\"):\r\n// la lee el panel, solo si el mensaje traía algo así\r\nlet enlace = null;\r\ntry { enlace = $('Ubicación en el texto').first().json; } catch (_) { /* no traía enlaces, coordenadas ni lugar */ }\r\nconst deEnlace = !!(enlace && enlace.lat != null && enlace.lon != null);\r\nconst deLugar = deEnlace && !!enlace.lugar;   // un lugar buscado por nombre: se muestra, no se guarda solo\r\nconst m = {\r\n  ...m0,\r\n  lat: m0.lat ?? (deEnlace && !deLugar ? Number(enlace.lat) : null),\r\n  lon: m0.lon ?? (deEnlace && !deLugar ? Number(enlace.lon) : null),\r\n};\r\nconst enlaceIlegible = !!(enlace && enlace.enlace && !deEnlace);\r\nconst norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')\r\n  .replace(/[¿?¡!.,;:]/g, ' ').replace(/\\s+/g, ' ').trim();\r\n\r\n// Errores de tipeo leves en palabras clave (\"pronostco\", \"rdar\", \"grasias\"): 1 letra, o 2 en palabras largas\r\nconst CLAVES = ['radar', 'manana', 'pronostico', 'lluvia', 'llovera', 'planes', 'precio', 'semana', 'actualizar',\r\n  'hola', 'gracias', 'pagar', 'renovar', 'vencio', 'asesor', 'humano', 'reclamo', 'comprobante', 'ubicacion'];\r\nfunction lev(a, b) {\r\n  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);\r\n  for (let j = 1; j <= b.length; j++) d[0][j] = j;\r\n  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {\r\n    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\r\n  }\r\n  return d[a.length][b.length];\r\n}\r\nconst corregir = (w) => {\r\n  if (w.length < 4 || CLAVES.includes(w)) return w;\r\n  let mejor = w, min = 9;\r\n  for (const k of CLAVES) { const x = lev(w, k); if (x < min) { min = x; mejor = k; } }\r\n  return min <= (w.length >= 8 ? 2 : 1) ? mejor : w;\r\n};\r\nconst s = norm(m.texto).split(' ').map(corregir).join(' ');\r\nconst sinIcono = s.replace(/^[^a-z0-9]+/, '').trim();   // \"📡 ver radar\" → \"ver radar\"\r\nconst DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];\r\nconst BOTONES = {\r\n  'mi ubicacion': 'PEDIR_UBICACION', 'enviar ubicacion': 'PEDIR_UBICACION', 'cambiar lote': 'PEDIR_UBICACION',\r\n  'ver radar': 'RADAR', 'actualizar radar': 'RADAR',\r\n  'manana': 'DIA', 'ver semana': 'SEMANA', 'actualizar': 'SEMANA', 'ver pronostico': 'SEMANA', 'mi lote': 'SEMANA',\r\n  'ver planes': 'VER_PLANES', 'pagar ahora': 'VER_PLANES', 'planes': 'VER_PLANES',\r\n  'guardar este lugar': 'GUARDAR_LUGAR',\r\n};\r\nconst CULTIVOS = /(soya|soja|maiz|trigo|girasol|sorgo|arroz|frejol|chia|ganado|carne|diesel|semilla|urea|abono|insecticida|herbicida|quintal|tonelada|dolar)/;\r\n\r\nlet intent = 'SEMANA', dia = null, codigo = null, entendido = true;\r\nlet lugar = null;\r\nconst saludo = /^(h|hl|hla|hola+|ola+|hol|holi|alo+|buenas?|buen dia|buenos dias|buenas (tardes|noches)|wenas|q tal|que tal)\\b/.test(s);\r\nconst inv = s.match(/quiero alertas iagro\\s+([a-z0-9]{4,8})/);\r\nconst tel = m.telefono;\r\nconst RECIENTE_QR = 48 * 3600 * 1000;\r\n\r\nif (m.lat != null && m.lon != null) {\r\n  intent = 'UBICACION_RECIBIDA';\r\n} else if (deLugar) {\r\n  intent = 'LUGAR';\r\n  lugar = { lat: Number(enlace.lat), lon: Number(enlace.lon), nombre: String(enlace.lugar) };\r\n} else if (m0.lugar_pedido && enlace && !deEnlace && !enlace.enlace) {\r\n  intent = 'LUGAR_NO_ENCONTRADO';\r\n} else if (enlaceIlegible) {\r\n  intent = 'UBICACION_ILEGIBLE';\r\n} else if (inv) {\r\n  intent = 'INVITACION';\r\n  codigo = inv[1].toUpperCase();\r\n} else if (/·\\s*[\\d.,]+\\s*(bs|[a-z]{3})$/i.test(String(m.texto).trim())) {\r\n  intent = 'ELEGIR_PLAN';   // botón de un plan (\"3 meses · 95 Bs\"): lo resuelve el panel (wa_cliente)\r\n} else if (BOTONES[sinIcono] === 'GUARDAR_LUGAR') {\r\n  // Guarda como su ubicación el último lugar que consultó por nombre\r\n  const l = (memoria.lugares || {})[tel];\r\n  if (l) { m.lat = l.lat; m.lon = l.lon; intent = 'UBICACION_RECIBIDA'; } else intent = 'PEDIR_UBICACION';\r\n} else if (BOTONES[sinIcono]) {\r\n  intent = BOTONES[sinIcono];\r\n  if (intent === 'DIA') dia = 'manana';\r\n} else if (m0.adjunto && Number((memoria.qr || {})[tel] || 0) > Date.now() - RECIENTE_QR) {\r\n  intent = 'COMPROBANTE';   // foto o PDF (con o sin texto) en las 48 h después de ver el QR: es el comprobante\r\n} else if (m0.adjunto && !s) {\r\n  intent = 'SEMANA';        // una foto suelta: el pronóstico, como siempre\r\n} else {\r\n  if (/\\bhoy\\b|\\b(esta|en la|por la|a la) (noche|tarde)\\b|\\bnoche\\b/.test(s) && !/\\b(manana|mnn)\\b/.test(s)) dia = 'hoy';\r\n  else if (/\\b(manana|mnn|mñn)\\b/.test(s)) dia = 'manana';\r\n  else dia = DIAS.find((d) => s.includes(d)) || null;\r\n\r\n  const pago = /(\\bqr\\b|\\bpag(ar|o|ue|amos|aria)\\b|\\bprecios?\\b|\\bplan(es)?\\b|cuanto (cuesta|vale|sale|es|cobran)|\\bcostos?\\b|renova|vencio|vencido|caduc|\\bactivar\\b|activa mi|suscrib|deposit|transferencia|comprobante)/.test(s);\r\n  if (/\\b(humano|asesor|persona|reclamo|ayuda|ayudame|no funciona|no sale|no me sale|no anda|error|hablar con)\\b/.test(s)) intent = 'HUMANO';\r\n  else if (pago && !CULTIVOS.test(s) && !/alerta/.test(s)) intent = 'VER_PLANES';\r\n  else if (/(fumig|riego|regar|plaga|precio|soya|vender|semilla|abono|insecticida|herbicida)/.test(s)) intent = 'FUERA';\r\n  else if (/(cambiar (mi |el )?(lote|ubicacion|parcela)|otro lado|otra parcela|mi ubicacion|enviar ubicacion)/.test(s)) intent = 'PEDIR_UBICACION';\r\n  else if (/(radar|donde .*llov|donde .*lluvia|ya viene|se acerca|ya llega|viene la lluvia)/.test(s)) intent = 'RADAR';\r\n  else if (/(llov|lluv|yuev|aguacero|chubasco|tormenta|va a llover|hay lluvia|ay lluvia)/.test(s) && !dia) intent = 'LLUVIA';\r\n  else if (dia) intent = 'DIA';\r\n  else if (/^(gracias|grax|muchas gracias|oki|ok|okey|ya|listo|dale|bueno|perfecto|genial)\\b/.test(s) || /^[\\u{1F44D}\\u{1F64F}\\u{1F44C}\\u{1F60A}\\s]+$/u.test(String(m.texto).trim())) intent = 'GRACIAS';\r\n  else if (/(pronostico|clima|tiempo|semana|actualizar)/.test(s)) intent = 'SEMANA';\r\n  else entendido = saludo || !s;   // nada coincidió: responde con el pronóstico, pero queda registrado\r\n}\r\n// Las respuestas con pronóstico gastan una consulta de gracia si el plan está vencido\r\nconst consulta = ['SEMANA', 'DIA', 'LLUVIA', 'RADAR', 'LUGAR'].includes(intent);\r\nreturn [{ json: {\r\n  ...m, intent, dia, codigo, saludo, consulta,\r\n  lugar_lat: lugar ? lugar.lat : null, lugar_lon: lugar ? lugar.lon : null, lugar_nombre: lugar ? lugar.nombre : null,\r\n  lugar_buscado: m0.lugar_pedido || null,\r\n  no_entendido: entendido ? '' : String(m.texto || '').slice(0, 500),\r\n} }];\r\n"
+        "jsCode": "// Intención del mensaje, con reglas (español y portugués). Los botones se reconocen por su título.\n// Lo que las reglas no entienden, y las preguntas libres, las responde la IA (nodo \"Agente IA (panel)\").\nconst m0 = $('Mensaje').first().json;\nconst cfg = $('Configuración').first().json.cfg || {};\nconst memoria = $getWorkflowStaticData('global');\n// Ubicación en un enlace (Google Maps, Waze, Apple…), escrita, o un lugar por nombre (\"lluvia para Montero\"):\n// la lee el panel, solo si el mensaje traía algo así\nlet enlace = null;\ntry { enlace = $('Ubicación en el texto').first().json; } catch (_) { /* no traía enlaces, coordenadas ni lugar */ }\nconst deEnlace = !!(enlace && enlace.lat != null && enlace.lon != null);\nconst deLugar = deEnlace && !!enlace.lugar;   // un lugar buscado por nombre: se muestra, no se guarda solo\nconst m = {\n  ...m0,\n  lat: m0.lat ?? (deEnlace && !deLugar ? Number(enlace.lat) : null),\n  lon: m0.lon ?? (deEnlace && !deLugar ? Number(enlace.lon) : null),\n};\nconst enlaceIlegible = !!(enlace && enlace.enlace && !deEnlace);\nconst norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')\n  .replace(/[¿?¡!.,;:]/g, ' ').replace(/\\s+/g, ' ').trim();\n\n// Errores de tipeo leves en palabras clave (\"pronostco\", \"rdar\", \"grasias\"): 1 letra, o 2 en palabras largas\nconst CLAVES = ['radar', 'manana', 'pronostico', 'lluvia', 'llovera', 'planes', 'precio', 'semana', 'actualizar',\n  'hola', 'gracias', 'pagar', 'renovar', 'vencio', 'asesor', 'humano', 'reclamo', 'comprobante', 'ubicacion',\n  'chuva', 'amanha', 'previsao', 'obrigado', 'planos', 'atualizar', 'localizacao', 'atendente', 'comprovante'];\nfunction lev(a, b) {\n  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);\n  for (let j = 1; j <= b.length; j++) d[0][j] = j;\n  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {\n    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));\n  }\n  return d[a.length][b.length];\n}\nconst corregir = (w) => {\n  if (w.length < 4 || CLAVES.includes(w)) return w;\n  let mejor = w, min = 9;\n  for (const k of CLAVES) { const x = lev(w, k); if (x < min) { min = x; mejor = k; } }\n  return min <= (w.length >= 8 ? 2 : 1) ? mejor : w;\n};\nconst s = norm(m.texto).split(' ').map(corregir).join(' ');\nconst sinIcono = s.replace(/^[^a-z0-9]+/, '').trim();   // \"📡 ver radar\" → \"ver radar\"\nconst DIAS = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];\n// Días en portugués → el nombre en español (así viene el pronóstico)\nconst DIAS_PT = { segunda: 'lunes', terca: 'martes', quarta: 'miercoles', quinta: 'jueves', sexta: 'viernes' };\nconst BOTONES = {\n  'mi ubicacion': 'PEDIR_UBICACION', 'enviar ubicacion': 'PEDIR_UBICACION', 'cambiar lote': 'PEDIR_UBICACION',\n  'minha localizacao': 'PEDIR_UBICACION', 'enviar localizacao': 'PEDIR_UBICACION', 'mudar lavoura': 'PEDIR_UBICACION',\n  'ver radar': 'RADAR', 'actualizar radar': 'RADAR', 'atualizar radar': 'RADAR',\n  'manana': 'DIA', 'amanha': 'DIA',\n  'ver semana': 'SEMANA', 'actualizar': 'SEMANA', 'ver pronostico': 'SEMANA', 'mi lote': 'SEMANA',\n  'atualizar': 'SEMANA', 'ver previsao': 'SEMANA', 'minha lavoura': 'SEMANA',\n  'ver planes': 'VER_PLANES', 'pagar ahora': 'VER_PLANES', 'planes': 'VER_PLANES',\n  'ver planos': 'VER_PLANES', 'pagar agora': 'VER_PLANES', 'planos': 'VER_PLANES',\n  'guardar este lugar': 'GUARDAR_LUGAR', 'salvar este local': 'GUARDAR_LUGAR',\n};\nconst CULTIVOS = /(soya|soja|maiz|milho|trigo|girasol|girassol|sorgo|arroz|frejol|feijao|chia|ganado|gado|carne|diesel|semilla|semente|urea|ureia|abono|adubo|insecticida|inseticida|herbicida|quintal|tonelada|saca|dolar)/;\n\nlet intent = 'SEMANA', dia = null, codigo = null, entendido = true;\nlet lugar = null;\nconst saludo = /^(h|hl|hla|hola+|ola+|hol|holi|alo+|buenas?|buen dia|buenos dias|buenas (tardes|noches)|wenas|q tal|que tal|oi+|oie|bom dia|boa (tarde|noite)|e ai|eai|opa)\\b/.test(s);\nconst inv = s.match(/quiero alertas iagro\\s+([a-z0-9]{4,8})/);\nconst tel = m.telefono;\nconst RECIENTE_QR = 48 * 3600 * 1000;\nconst esBoton = !!BOTONES[sinIcono];\n\nif (m0.voz_fallo) {\n  intent = 'VOZ_ILEGIBLE';   // nota de voz que no se pudo pasar a texto\n} else if (m.lat != null && m.lon != null) {\n  intent = 'UBICACION_RECIBIDA';\n} else if (deLugar) {\n  intent = 'LUGAR';\n  lugar = { lat: Number(enlace.lat), lon: Number(enlace.lon), nombre: String(enlace.lugar) };\n} else if (m0.lugar_pedido && enlace && !deEnlace && !enlace.enlace) {\n  intent = 'LUGAR_NO_ENCONTRADO';\n} else if (enlaceIlegible) {\n  intent = 'UBICACION_ILEGIBLE';\n} else if (inv) {\n  intent = 'INVITACION';\n  codigo = inv[1].toUpperCase();\n} else if (/·\\s*((r\\$|us\\$|\\$)\\s*[\\d.,]+|[\\d.,]+\\s*(bs|[a-z]{3}))$/i.test(String(m.texto).trim())) {\n  intent = 'ELEGIR_PLAN';   // botón de un plan (\"3 meses · 95 Bs\", \"Mensal · R$ 49,90\"): lo resuelve el panel (wa_cliente)\n} else if (BOTONES[sinIcono] === 'GUARDAR_LUGAR') {\n  // Guarda como su ubicación el último lugar que consultó por nombre\n  const l = (memoria.lugares || {})[tel];\n  if (l) { m.lat = l.lat; m.lon = l.lon; intent = 'UBICACION_RECIBIDA'; } else intent = 'PEDIR_UBICACION';\n} else if (BOTONES[sinIcono]) {\n  intent = BOTONES[sinIcono];\n  if (intent === 'DIA') dia = 'manana';\n} else if (m0.adjunto && Number((memoria.qr || {})[tel] || 0) > Date.now() - RECIENTE_QR) {\n  intent = 'COMPROBANTE';   // foto o PDF (con o sin texto) en las 48 h después de ver el QR: es el comprobante\n} else if (m0.adjunto && !s) {\n  intent = 'SEMANA';        // una foto suelta: el pronóstico, como siempre\n} else {\n  if (/\\bhoy\\b|\\bhoje\\b|\\b(esta|en la|por la|a la) (noche|tarde)\\b|\\b(esta|essa|de|a) (noite|tarde)\\b|\\bnoche\\b|\\bnoite\\b/.test(s) && !/\\b(manana|mnn|amanha)\\b/.test(s)) dia = 'hoy';\n  else if (/\\b(manana|mnn|mñn|amanha)\\b/.test(s)) dia = 'manana';\n  else {\n    dia = DIAS.find((d) => s.includes(d)) || null;\n    if (!dia) { const k = Object.keys(DIAS_PT).find((d) => new RegExp('\\\\b' + d + '\\\\b').test(s)); if (k) dia = DIAS_PT[k]; }\n  }\n\n  const pago = /(\\bqr\\b|\\bpix\\b|\\bpag(ar|o|ue|amos|aria|amento)\\b|\\bprecos?\\b|\\bprecios?\\b|\\bplan(es|os)?\\b|cuanto (cuesta|vale|sale|es|cobran)|quanto (custa|e|sai|cobra)|\\bcustos?\\b|\\bcostos?\\b|renova|vencio|venceu|vencido|caduc|\\bactivar\\b|\\bativar\\b|activa mi|suscrib|assina|deposit|transferencia|comprobante|comprovante)/.test(s);\n  if (/\\b(humano|asesor|persona|reclamo|ayuda|ayudame|no funciona|no sale|no me sale|no anda|error|hablar con|atendente|pessoa|reclamacao|ajuda|nao funciona|falar com)\\b/.test(s)) intent = 'HUMANO';\n  else if (pago && !CULTIVOS.test(s) && !/alerta/.test(s)) intent = 'VER_PLANES';\n  else if (/(fumig|pulveriz|riego|regar|irriga|plaga|praga|precio|soya|soja|vender|semilla|semente|abono|adubo|insecticida|inseticida|herbicida|sembr|plant|cosech|colheit)/.test(s)) intent = 'FUERA';\n  else if (/(cambiar (mi |el )?(lote|ubicacion|parcela)|otro lado|otra parcela|mi ubicacion|enviar ubicacion|mudar (minha |a )?(localizacao|lavoura|fazenda)|minha localizacao|enviar localizacao)/.test(s)) intent = 'PEDIR_UBICACION';\n  else if (/(radar|donde .*llov|donde .*lluvia|ya viene|se acerca|ya llega|viene la lluvia|onde .*chov|onde .*chuva|ja vem|esta chegando|vem chuva)/.test(s)) intent = 'RADAR';\n  else if (/(llov|lluv|yuev|aguacero|chubasco|tormenta|va a llover|hay lluvia|ay lluvia|chov|chuva|temporal|tempestade)/.test(s) && !dia) intent = 'LLUVIA';\n  else if (dia) intent = 'DIA';\n  else if (/^(gracias|grax|muchas gracias|oki|ok|okey|ya|listo|dale|bueno|perfecto|genial|obrigad[oa]|valeu|beleza|blz|show|certo|ta bom)\\b/.test(s) || /^[\\u{1F44D}\\u{1F64F}\\u{1F44C}\\u{1F60A}\\s]+$/u.test(String(m.texto).trim())) intent = 'GRACIAS';\n  else if (/(pronostico|clima|tiempo|semana|actualizar|previsao|tempo|atualizar)/.test(s)) intent = 'SEMANA';\n  else entendido = saludo || !s;   // nada coincidió: lo responde la IA (o el pronóstico) y queda registrado\n}\n\n// ¿Responde la IA? Lo que las reglas no entienden, las preguntas del campo (fumigar, sembrar…) y las preguntas\n// largas sobre el tiempo. Nunca los pagos, el QR, la ubicación ni los botones.\nconst palabras = s ? s.split(' ').length : 0;\nlet ia = false;\nif (cfg.ia_activa !== false && s && !esBoton) {\n  if (intent === 'FUERA') ia = true;\n  else if (!entendido) ia = true;\n  else if (['SEMANA', 'DIA', 'LLUVIA'].includes(intent) && (palabras >= 7 || (m0.voz && palabras >= 4)) && !(saludo && palabras <= 3)) ia = true;\n}\n// Las respuestas con pronóstico gastan una consulta de gracia si el plan está vencido\nconst consulta = ['SEMANA', 'DIA', 'LLUVIA', 'RADAR', 'LUGAR'].includes(intent) || ia;\nreturn [{ json: {\n  ...m, intent, dia, codigo, saludo, consulta, ia,\n  lugar_lat: lugar ? lugar.lat : null, lugar_lon: lugar ? lugar.lon : null, lugar_nombre: lugar ? lugar.nombre : null,\n  lugar_buscado: m0.lugar_pedido || null,\n  no_entendido: entendido ? '' : String(m.texto || '').slice(0, 500),\n} }];\n"
       },
       "name": "Intención",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1760,
         0
       ],
       "id": "d4c2b1a0-0007-4c00-9000-000000000007"
@@ -156,7 +156,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1320,
+        1980,
         0
       ],
       "credentials": {
@@ -169,7 +169,7 @@
     },
     {
       "parameters": {
-        "url": "={{ ($('Configuración').first().json.cfg.sitio_url || 'https://iagro-360.com').replace(/\\/+$/, '') + '/panel/api/whatsapp/pronostico?lat=' + ($('Intención').first().json.lugar_lat ?? $json.c?.lat ?? -17.7833) + '&lon=' + ($('Intención').first().json.lugar_lon ?? $json.c?.lon ?? -63.1821) + '&general=' + ($('Intención').first().json.lugar_lat != null || $json.c?.lat != null ? '0' : '1') + '&lugar=' + encodeURIComponent($('Intención').first().json.lugar_nombre || ($json.c?.lat != null ? ($json.c?.nombre || 'Tu ubicación') : 'Santa Cruz de la Sierra')) }}",
+        "url": "={{ ($('Configuración').first().json.cfg.sitio_url || 'https://iagro-360.com').replace(/\\/+$/, '') + '/panel/api/whatsapp/pronostico?lat=' + ($('Intención').first().json.lugar_lat ?? $json.c?.lat ?? -17.7833) + '&lon=' + ($('Intención').first().json.lugar_lon ?? $json.c?.lon ?? -63.1821) + '&general=' + ($('Intención').first().json.lugar_lat != null || $json.c?.lat != null ? '0' : '1') + '&idioma=' + ($json.c?.pais?.idioma === 'pt' ? 'pt' : 'es') + '&lugar=' + encodeURIComponent($('Intención').first().json.lugar_nombre || ($json.c?.lat != null ? ($json.c?.nombre || ($json.c?.pais?.idioma === 'pt' ? 'Sua localização' : 'Tu ubicación')) : 'Santa Cruz de la Sierra')) }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -187,7 +187,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        1540,
+        2200,
         0
       ],
       "onError": "continueRegularOutput",
@@ -195,13 +195,13 @@
     },
     {
       "parameters": {
-        "jsCode": "// Respuesta: un solo mensaje de servicio (imagen + texto + botones, o botón de enlace) para la API de WhatsApp\nconst m = $('Intención').first().json;\nconst cfg = $('Configuración').first().json.cfg || {};\nconst c = $('Cliente').first().json.c || {};\nconst p = $json || {};                                  // respuesta del panel: { dias, imagen } o un error\nconst SITIO = String(cfg.sitio_url || 'https://iagro-360.com').replace(/\\/+$/, '');   // panel → Configuración → General\nconst enLugar = m.intent === 'LUGAR';                 // \"lluvia para Montero\": el pronóstico de ese lugar\nconst conLote = (c.lat != null && c.lon != null) || enLugar;\nconst memoria = $getWorkflowStaticData('global');\nconst dias = Array.isArray(p.dias) ? p.dias : [];\nconst norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\nconst fmtMm = (mm) => (mm >= 1 ? String(Math.round(mm)) : Number(mm).toFixed(1));\nconst nombre = /[a-záéíóúñ]/i.test(m.nombre_whatsapp) ? m.nombre_whatsapp.split(/\\s+/)[0] : '';\n\nconst lugar = enLugar ? m.lugar_nombre : conLote ? 'tu ubicación' : 'Santa Cruz';\nconst fuentes = Array.isArray(p.fuentes) ? p.fuentes : [];\nconst pie = (enLugar ? 'IAGRO · ' + String(m.lugar_nombre).slice(0, 40) : conLote ? 'IAGRO · Según tu ubicación' : 'IAGRO · Santa Cruz (general)') + (fuentes.length > 1 ? ' · promedio de ' + fuentes.length + ' fuentes' : '');\nconst PEDIR = '\\n\\n👉 Este pronóstico es de *Santa Cruz en general*. Para el de *tu lote*, toca *📍 Mi ubicación*.';\nconst B = { ubic: '📍 Mi ubicación', radar: '📡 Ver radar', manana: '📅 Mañana', semana: '📅 Ver semana', actualizar: '🔄 Actualizar' };\n// Sin ubicación, el primer botón siempre la pide\nconst nav = (a, b) => (conLote ? [a, b] : [B.ubic, a]);\n\nconst to = m.telefono;\nconst base = { messaging_product: 'whatsapp', recipient_type: 'individual', to };\nconst conBotones = (texto, lista, imagen) => ({ ...base, type: 'interactive', interactive: {\n  type: 'button',\n  ...(imagen ? { header: { type: 'image', image: { link: imagen } } } : {}),\n  body: { text: texto.slice(0, 1024) },\n  footer: { text: pie },\n  action: { buttons: lista.slice(0, 3).map((t, i) => ({ type: 'reply', reply: { id: 'b' + (i + 1), title: t } })) },\n} });\nconst conEnlace = (texto, boton, url) => ({ ...base, type: 'interactive', interactive: {\n  type: 'cta_url', body: { text: texto.slice(0, 1024) }, footer: { text: pie },\n  action: { name: 'cta_url', parameters: { display_text: boton, url } },\n} });\nconst pedirUbicacion = (texto) => ({ ...base, type: 'interactive', interactive: {\n  type: 'location_request_message', body: { text: texto }, action: { name: 'send_location' },\n} });\nconst soloTexto = (texto) => ({ ...base, type: 'text', text: { body: texto, preview_url: false } });\n\n// ---------- Textos con el pronóstico ----------\nconst proxima = dias.find((d) => d.mm >= 1);\nconst iProx = proxima ? dias.indexOf(proxima) : -1;\nconst cuando = (d) => (dias.indexOf(d) === 0 ? 'hoy' : dias.indexOf(d) === 1 ? 'mañana' : d.nombre.toLowerCase() + ' ' + d.ddmm);\n\n// \"…, sobre todo en la noche\": el tramo del día con más lluvia\nconst fuerte = (d) => (d.tramo ? ', sobre todo en la ' + d.tramo : '')\n  + (d.acuerdo && d.acuerdo.total > 1 ? ' · ' + d.acuerdo.llueve + ' de ' + d.acuerdo.total + ' modelos' : '');\nconst rafagaMax = Math.max(0, ...dias.slice(0, 3).map((d) => d.rafaga || 0));\n\nfunction semana() {\n  let t = proxima\n    ? '🌧️ Lluvia en ' + lugar + ': *' + cuando(proxima) + (proxima.inicio ? ' desde las ' + proxima.inicio : '') + ', unos ' + fmtMm(proxima.mm) + ' mm*' + (proxima.prob ? ' (' + proxima.prob + '%)' : '') + fuerte(proxima) + '.'\n    : '☀️ Sin lluvias importantes en ' + lugar + ' en los próximos días.';\n  const antes = iProx === -1 ? dias.slice(0, 7) : dias.slice(0, iProx);\n  const calor = antes.length ? Math.max(...antes.map((d) => d.max ?? -99)) : -99;\n  if (iProx >= 2) t += '\\nAntes, ' + iProx + ' días secos' + (calor >= 35 ? ' y con calor (hasta ' + calor + '°)' : '') + '.';\n  else if (iProx === -1 && calor >= 35) t += '\\nCon calor: hasta ' + calor + '°.';\n  if (dias.slice(0, 3).filter((d) => d.viento >= 20).length >= 2 || rafagaMax >= 60) {\n    t += '\\n⚠️ Viento fuerte estos días' + (rafagaMax >= 60 ? ' (ráfagas de hasta ' + rafagaMax + ' km/h)' : '') + ': no conviene fumigar.';\n  }\n  return t;\n}\n\nfunction delDia() {\n  const i = m.dia === 'hoy' ? 0 : m.dia === 'manana' ? 1 : dias.findIndex((d) => norm(d.nombre) === m.dia);\n  const d = dias[i < 0 ? 0 : i];\n  const etiqueta = i <= 0 ? (d.parcial || 'Hoy') : i === 1 ? 'Mañana' : d.nombre;\n  let t = '📍 ' + (conLote ? 'Tu ubicación' : 'Santa Cruz (general)') + '\\n*' + etiqueta + ' ' + d.ddmm + ':* ' + (d.min ?? '–') + '° a ' + (d.max ?? '–') + '°\\n';\n  t += d.mm >= 1 ? '🌧️ Lluvia' + (d.inicio ? ' desde las ' + d.inicio : '') + ', unos ' + fmtMm(d.mm) + ' mm' + (d.prob ? ' (' + d.prob + '%)' : '') + fuerte(d) + '.'\n    : d.mm > 0 ? '🌦️ Apenas unas gotas (' + fmtMm(d.mm) + ' mm).' : (d.parcial === 'Esta noche' ? '🌙' : '☀️') + ' Sin lluvia.';\n  t += '\\n💨 Viento ' + d.viento + ' km/h' + (d.dir ? ' ' + d.dir : '') + (d.rafaga ? ', ráfagas de ' + d.rafaga : '') + '.';\n  if (d.viento >= 20 || (d.rafaga || 0) >= 60) t += ' No conviene fumigar.';\n  else if (d.mm < 1 && !d.parcial) t += ' Buen día para aplicar, temprano.';\n  return t;\n}\n\nfunction lluvia() {\n  if (!proxima) return '☀️ Sin lluvias importantes en ' + lugar + ' en los próximos ' + dias.length + ' días.';\n  let t = '🌧️ Próxima lluvia en ' + lugar + ':\\n*' + cuando(proxima).replace(/^./, (x) => x.toUpperCase()) + (proxima.inicio ? ' desde las ' + proxima.inicio : '') + ', unos ' + fmtMm(proxima.mm) + ' mm*' + (proxima.prob ? ' (' + proxima.prob + '%)' : '') + fuerte(proxima) + '.';\n  if (iProx >= 2) t += '\\nAntes, ' + iProx + ' días secos.';\n  const despues = dias.slice(iProx + 1).filter((d) => d.mm >= 1);\n  if (despues.length) t += '\\nDespués: ' + despues.slice(0, 3).map((d) => d.corto.toLowerCase() + ' ' + fmtMm(d.mm) + ' mm').join(', ') + '.';\n  return t;\n}\n\n// ---------- Plan del cliente: avisos, bloqueo y planes ----------\nconst plan = c.plan || {};\nconst planes = Array.isArray(c.planes) ? c.planes : [];\nconst elegido = c.plan_elegido || null;\nconst B_PLANES = '💳 Ver planes';\nconst queVence = plan.tipo === 'pagado' ? 'Tu plan' : 'Tu prueba gratis';\nlet aviso = '';\nif (plan.estado === 'por_vencer') {\n  const d = Number(plan.dias_restantes);\n  aviso = '⏳ ' + queVence + ' vence ' + (d <= 0 ? '*hoy*' : d === 1 ? '*mañana*' : 'en *' + d + ' días*') + '. Toca *' + B_PLANES + '* para seguir sin cortes.';\n} else if (plan.estado === 'gracia') {\n  const g = Number(plan.gracia_restante);\n  aviso = '⚠️ ' + queVence + ' terminó. ' + (g > 0 ? 'Te quedan *' + g + (g === 1 ? ' consulta gratis*' : ' consultas gratis*') : 'Esta fue tu *última consulta gratis*') + '. Toca *' + B_PLANES + '*.';\n}\nconst conAviso = (texto) => (aviso ? texto + '\\n\\n' + aviso : texto);\n// Con aviso, el último botón pasa a ser \"Ver planes\"\nconst botonesCon = (lista) => (aviso ? [...lista.slice(0, 2), B_PLANES] : lista);\nconst imagenPlanes = SITIO + '/panel/api/whatsapp/planes?v=' + Math.floor(Date.now() / 3600000);\nconst bs = (n) => 'Bs ' + Number(n).toLocaleString('es-BO', { maximumFractionDigits: 2 });\nconst ordenPlanes = [...planes].sort((a, b) => Number(!!b.destacado) - Number(!!a.destacado));   // el recomendado primero\n// Un solo QR para todos los planes: el del plan recomendado (o el primero que tenga QR)\nconst conQr = planes.find((x) => x.destacado && x.qr) || planes.find((x) => x.qr);\n// ?v= cambia al subir otro QR: WhatsApp guarda la imagen por su dirección y si no, manda la vieja\nconst urlQr = (x) => SITIO + '/panel/api/whatsapp/qr/' + x.id + '?v=' + (x.qr_v || '');\nconst qrUrl = conQr ? urlQr(conQr) : null;\nconst desdeMes = planes.length ? Math.round(Math.min(...planes.map((x) => Number(x.por_mes) || (Number(x.monto) * 30) / Math.max(Number(x.dias), 1)))) : null;\nfunction mensajePlanes(intro) {\n  // Vio el QR: una foto en las próximas 48 h es el comprobante\n  memoria.qr = memoria.qr || {};\n  memoria.qr[m.telefono] = Date.now();\n  for (const [k, v] of Object.entries(memoria.qr)) if (v < Date.now() - 3 * 86400000) delete memoria.qr[k];\n  const lineas = ordenPlanes.map((x) => '• *' + x.nombre + '*: ' + bs(x.monto) + (x.por_mes ? ' (' + bs(x.por_mes) + '/mes)' : '') + (x.destacado ? ' ⭐ el más elegido' : ''));\n  const arriba = (intro ? intro + '\\n\\n' : '') + '💳 *Planes IAGRO*\\n';\n  if (!planes.length) return soloTexto(arriba + 'Escríbenos y un asesor te cuenta los planes.');\n  const como = qrUrl\n    ? 'Paga con este QR, toca el plan que elegiste y envíame aquí la *foto del comprobante* 📸. Te activo el plan al momento. 🌱'\n    : 'Toca el plan que quieres y te envío el *QR para pagar* 👇';\n  return conBotones(arriba + lineas.join('\\n') + '\\n\\n' + como, ordenPlanes.slice(0, 3).map((x) => x.boton), qrUrl || imagenPlanes);\n}\nlet pasarAsesor = false;\nlet notaAsesor = null;\nlet etiquetasNuevas = ['humano', 'pago_pendiente'];   // al pasar a un asesor (pedido de pago)\nlet asignar = 0;\n// Radar libre unos días después de vencer (gancho): radar_extra_dias\nconst radarLibre = m.intent === 'RADAR' && plan.estado === 'bloqueado' && plan.dias_restantes != null\n  && Number(plan.dias_restantes) >= -Math.max(0, Number(cfg.radar_extra_dias ?? 3));\n// Horario de atención (hora de Bolivia, UTC-4): para \"quiero hablar con un asesor\"\nfunction atencion() {\n  const bo = new Date(Date.now() - 4 * 3600000);\n  const rango = (d) => (d === 0 ? '' : String(d === 6 ? (cfg.atencion_sabado ?? '08:00-12:00') : (cfg.atencion_semana ?? '08:00-19:00')).trim());\n  const aMin = (x) => { const [h, mi] = x.split(':').map(Number); return h * 60 + mi; };\n  const hoy = bo.getUTCDay();\n  const ahora = bo.getUTCHours() * 60 + bo.getUTCMinutes();\n  const r = rango(hoy);\n  if (r) {\n    const [a, b] = r.split('-');\n    if (ahora >= aMin(a) && ahora < aMin(b)) return { abierto: true };\n    if (ahora < aMin(a)) return { abierto: false, cuando: 'hoy desde las ' + a };\n  }\n  const NOMBRES = ['el domingo', 'el lunes', 'el martes', 'el miércoles', 'el jueves', 'el viernes', 'el sábado'];\n  for (let i = 1; i <= 7; i++) {\n    const d = (hoy + i) % 7;\n    const r2 = rango(d);\n    if (r2) return { abierto: false, cuando: (i === 1 ? 'mañana' : NOMBRES[d]) + ' desde las ' + r2.split('-')[0] };\n  }\n  return { abierto: false, cuando: 'apenas pueda' };\n}\n\n// ---------- Respuesta según la intención ----------\nconst radarUrl = SITIO + '/radar/' + (conLote && c.id ? c.id : 'santa-cruz');\nconst imagen = p.imagen ? SITIO + p.imagen : null;\nconst NECESITA_DATOS = ['SEMANA', 'DIA', 'LLUVIA', 'UBICACION_RECIBIDA', 'INVITACION', 'LUGAR'];\nlet cuerpo, resumen;\n\nif (elegido) {\n  // Tocó el botón de un plan: su QR y la conversación pasa a un asesor hasta que verifique el pago\n  pasarAsesor = true;\n  notaAsesor = '💳 Pidió el plan *' + elegido.nombre + '* (' + elegido.precio + '). Cuando verifiques el pago, pon la etiqueta *pago_verificado* (o *pago_rechazado*): el plan se activa solo y el chat vuelve al bot.';\n  const qrElegido = elegido.qr ? urlQr(elegido) : qrUrl;\n  if (qrElegido) {\n    memoria.qr = memoria.qr || {};\n    memoria.qr[m.telefono] = Date.now();\n    resumen = '💳 *Plan ' + elegido.nombre + ' · ' + elegido.precio + '*\\n\\n1️⃣ Escanea este QR con la app de tu banco y paga *' + elegido.precio + '*.\\n2️⃣ Envía aquí la *foto del comprobante* 📸\\n\\nUn asesor verifica tu pago y activa tu plan ✅';\n    cuerpo = { ...base, type: 'image', image: { link: qrElegido, caption: resumen } };\n  } else {\n    resumen = '💳 Elegiste el plan *' + elegido.nombre + ' · ' + elegido.precio + '*. En un momento un asesor te envía el QR para pagar.';\n    cuerpo = soloTexto(resumen);\n  }\n} else if (m.intent === 'VER_PLANES' || m.intent === 'ELEGIR_PLAN') {   // ELEGIR_PLAN sin plan: un botón viejo\n  const intro = plan.estado === 'bloqueado' || plan.estado === 'gracia'\n    ? '⛔ ' + queVence + ' terminó: elige un plan para seguir recibiendo el pronóstico y las alertas de tu lote.'\n    : plan.estado === 'por_vencer' ? aviso.replace(/ Toca .*$/, '') : '';\n  cuerpo = mensajePlanes(intro);\n  resumen = cuerpo.interactive ? cuerpo.interactive.body.text : cuerpo.text.body;\n} else if (plan.acceso === false && ['SEMANA', 'DIA', 'LLUVIA', 'RADAR', 'LUGAR'].includes(m.intent) && !radarLibre) {\n  // Sin plan ni consultas de gracia: un adelanto (sin la hora ni los mm) y el QR con los planes\n  const desde = desdeMes ? ' desde ' + bs(desdeMes) + '/mes' : '';\n  const cuandoLlueve = proxima ? (iProx === 0 ? 'hoy' : iProx === 1 ? 'mañana' : 'el ' + proxima.nombre.toLowerCase()) : '';\n  const adelanto = proxima\n    ? '🌧️ Hay lluvia prevista *' + cuandoLlueve + '* en tu ' + (c.lat != null ? 'lote' : 'zona') + '. Para ver la hora, los milímetros y las alertas, activa tu plan' + desde + '.'\n    : '☀️ Vienen días secos. Activa tu plan' + desde + ' para recibir el aviso cuando cambie el tiempo.';\n  cuerpo = mensajePlanes('⛔ *' + queVence + ' terminó.*\\n' + adelanto);\n  resumen = cuerpo.interactive ? cuerpo.interactive.body.text : cuerpo.text.body;\n} else if (m.intent === 'COMPROBANTE') {\n  // Foto o PDF después de ver el QR: lo revisa el asesor (etiqueta pago_pendiente; el bot sigue respondiendo)\n  resumen = '✅ Recibimos tu comprobante. En breve activamos tu plan.';\n  cuerpo = soloTexto(resumen);\n  pasarAsesor = true;\n  etiquetasNuevas = ['pago_pendiente'];\n  notaAsesor = '📸 Llegó una foto o archivo después de ver el QR: puede ser el comprobante. Si eligió un plan, pon *pago_verificado*; si no, actívalo en el panel → Usuarios → Marcar pagado, y quita la etiqueta pago_pendiente.';\n} else if (m.intent === 'HUMANO') {\n  // Pide una persona: etiqueta humano (el bot se pausa hasta que la quites) y, si está configurado, se asigna al asesor\n  const h = atencion();\n  pasarAsesor = true;\n  etiquetasNuevas = ['humano'];\n  asignar = Math.max(0, Number(cfg.chatwoot_asesor_id) || 0);\n  notaAsesor = '👤 Pidió hablar con una persona: «' + String(m.texto || '').slice(0, 200) + '». El bot queda en pausa hasta que quites la etiqueta *humano*.';\n  if (h.abierto) {\n    resumen = '👤 Te paso con un asesor de IAGRO. En un momento te responde por aquí.';\n    cuerpo = soloTexto(resumen);\n  } else {\n    resumen = '👤 Te atiendo personalmente ' + h.cuando + '. Mientras tanto puedes ver el radar 📡';\n    cuerpo = conEnlace(resumen, 'Ver radar', radarUrl);\n  }\n} else if (m.intent === 'LUGAR_NO_ENCONTRADO') {\n  resumen = '😕 No encontré «' + String(m.lugar_buscado || '').slice(0, 40) + '». Escribe el nombre del pueblo más cercano (ej. *lluvia para Montero*) o envíame la ubicación con 📎.';\n  cuerpo = pedirUbicacion(resumen);\n} else if (NECESITA_DATOS.includes(m.intent) && !dias.length) {\n  resumen = '⚠️ No pude traer el pronóstico en este momento. Intenta de nuevo en unos minutos.';\n  cuerpo = conBotones(resumen, [B.actualizar, B.radar]);\n} else if (m.intent === 'RADAR') {\n  resumen = '📡 Radar de lluvia en vivo ' + (conLote ? 'centrado en *tu ubicación*' : 'de *Santa Cruz*') + '. Toca el botón para verlo y mover el mapa.'\n    + (conLote ? '' : '\\n\\nPara verlo sobre tu lote, envíame tu ubicación con 📎.');\n  resumen = radarLibre ? resumen + '\\n\\n🎁 El radar sigue libre unos días más. Para el pronóstico de tu lote, escribe *planes*.' : conAviso(resumen);\n  cuerpo = conEnlace(resumen, 'Ver radar', radarUrl);\n} else if (m.intent === 'UBICACION_ILEGIBLE') {\n  resumen = '😕 No pude leer la ubicación de ese enlace. Toca *Enviar ubicación* y elige el punto de tu lote en el mapa.';\n  cuerpo = pedirUbicacion(resumen);\n} else if (m.intent === 'PEDIR_UBICACION') {\n  resumen = '📍 Toca *Enviar ubicación* y elige el punto de tu lote (puedes mover el mapa hasta tu parcela). Solo la usamos para tu pronóstico y tu radar.';\n  cuerpo = pedirUbicacion(resumen);\n} else if (m.intent === 'GRACIAS') {\n  resumen = '¡A la orden' + (nombre ? ', ' + nombre : '') + '! 🌾 Escríbeme *lluvia*, *mañana* o *radar* cuando quieras.';\n  cuerpo = soloTexto(resumen);\n} else if (m.intent === 'FUERA') {\n  resumen = 'Por ahora solo te ayudo con el *pronóstico* y el *radar* de lluvia 🌦️';\n  cuerpo = conBotones(resumen, nav(B.semana, B.radar));\n} else if (enLugar) {\n  memoria.lugares = memoria.lugares || {};\n  memoria.lugares[m.telefono] = { lat: m.lugar_lat, lon: m.lugar_lon, nombre: m.lugar_nombre, t: Date.now() };\n  for (const [k, v] of Object.entries(memoria.lugares)) if (v.t < Date.now() - 7 * 86400000) delete memoria.lugares[k];\n  const cuerpoLugar = m.dia ? delDia().replace(/^📍 [^\\n]*/, '📍 *' + m.lugar_nombre + '*') : '📍 *' + m.lugar_nombre + '*\\n' + semana();\n  resumen = conAviso(cuerpoLugar + '\\n\\n¿Es tu zona? Toca *📍 Guardar este lugar* y te muestro siempre su pronóstico.');\n  cuerpo = conBotones(resumen, botonesCon(['📍 Guardar este lugar', '🏠 Mi lote']), m.dia ? null : imagen);\n} else if (m.intent === 'DIA') {\n  resumen = conAviso(delDia() + (conLote ? '' : PEDIR));\n  cuerpo = conBotones(resumen, botonesCon(nav(B.semana, B.radar)));\n} else if (m.intent === 'LLUVIA') {\n  resumen = conAviso(lluvia() + (conLote ? '' : PEDIR));\n  cuerpo = conBotones(resumen, botonesCon(nav(B.radar, B.semana)));\n} else {\n  // SEMANA, UBICACION_RECIBIDA, INVITACION: el primer mensaje, con la imagen de 7 días\n  let antes = '';\n  if (m.intent === 'UBICACION_RECIBIDA') antes = '✅ *Ubicación ' + (c.nuevo ? 'guardada' : 'actualizada') + '.* Desde ahora te muestro el pronóstico de ese punto.\\n\\n';\n  else if (m.intent === 'INVITACION') antes = '¡Hola' + (nombre ? ' ' + nombre : '') + '! 👋 Te invitaron a *IAGRO*: pronóstico y radar de lluvia para tu campo.\\n\\n';\n  else if (m.saludo) antes = '¡Hola' + (nombre ? ' ' + nombre : '') + '! 👋\\n\\n';\n  resumen = conAviso(antes + semana() + (conLote ? '' : PEDIR));\n  cuerpo = conBotones(resumen, botonesCon(conLote ? [B.radar, B.manana, B.actualizar] : [B.ubic, B.radar, B.manana]), imagen);\n}\n\nreturn [{ json: {\n  meta_url: 'https://graph.facebook.com/' + String(cfg.whatsapp_api_version || 'v25.0').trim() + '/' + String(cfg.whatsapp_phone_number_id || '1356446567560317').trim() + '/messages',\n  meta_cuerpo: cuerpo,\n  resumen,\n  // Nota privada para el asesor en Chatwoot, y si la conversación pasa a un asesor (pedido de pago)\n  nota: notaAsesor || '🤖 ' + resumen,\n  pasar_asesor: pasarAsesor,\n  etiquetas: [...new Set([...(m.etiquetas || []), ...(pasarAsesor ? etiquetasNuevas : [])])],\n  asignar,\n  conversacion: String(cfg.chatwoot_url_publica || '').replace(/\\/+$/, '') + '/api/v1/accounts/' + cfg.chatwoot_account_id + '/conversations/' + m.conversation_id,\n  chatwoot: String(cfg.chatwoot_url_publica || '').replace(/\\/+$/, '') + '/api/v1/accounts/' + cfg.chatwoot_account_id + '/conversations/' + m.conversation_id + '/messages',\n} }];"
+        "jsCode": "// Respuesta: un solo mensaje de servicio (imagen + texto + botones, o botón de enlace) para la API de WhatsApp.\n// En el idioma del país del número (español o portugués) y, si respondió la IA, con su texto.\nconst m = $('Intención').first().json;\nconst cfg = $('Configuración').first().json.cfg || {};\nconst c = $('Cliente').first().json.c || {};\nconst p = $('Pronóstico (panel)').first().json || {};     // respuesta del panel: { dias, imagen } o un error\nlet ia = null;                                            // respuesta de la IA: { ok, texto, botones, asesor, lugar }\ntry { ia = $('Agente IA (panel)').first().json; } catch (_) { /* no se llamó a la IA */ }\nconst SITIO = String(cfg.sitio_url || 'https://iagro-360.com').replace(/\\/+$/, '');   // panel → Configuración → General\nconst pais = c.pais || { codigo: 'BO', idioma: 'es', moneda: 'BOB' };\nconst PT = pais.idioma === 'pt';\nconst T = (es, pt) => (PT ? pt : es);\nconst enBolivia = (pais.codigo || 'BO') === 'BO';\nconst enLugar = m.intent === 'LUGAR';                 // \"lluvia para Montero\": el pronóstico de ese lugar\nconst conLote = (c.lat != null && c.lon != null) || enLugar;\nconst memoria = $getWorkflowStaticData('global');\nconst dias = Array.isArray(p.dias) ? p.dias : [];\nconst norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');\nconst fmtMm = (mm) => (mm >= 1 ? String(Math.round(mm)) : Number(mm).toFixed(1).replace('.', PT ? ',' : '.'));\nconst nombre = /[a-záéíóúñãõâêôç]/i.test(m.nombre_whatsapp) ? m.nombre_whatsapp.split(/\\s+/)[0] : '';\n\n// Días, partes del día y direcciones en portugués (el pronóstico viene en español)\nconst DIA_PT = { Domingo: 'Domingo', Lunes: 'Segunda', Martes: 'Terça', 'Miércoles': 'Quarta', Jueves: 'Quinta', Viernes: 'Sexta', 'Sábado': 'Sábado' };\nconst CORTO_PT = { Dom: 'Dom', Lun: 'Seg', Mar: 'Ter', 'Mié': 'Qua', Jue: 'Qui', Vie: 'Sex', 'Sáb': 'Sáb' };\nconst TRAMO_PT = { madrugada: 'madrugada', 'mañana': 'manhã', tarde: 'tarde', noche: 'noite' };\nconst nomDia = (d) => (PT ? DIA_PT[d.nombre] || d.nombre : d.nombre);\nconst corto = (d) => (PT ? CORTO_PT[d.corto] || d.corto : d.corto);\nconst tramo = (x) => (PT ? TRAMO_PT[x] || x : x);\nconst parcial = (x) => (PT ? String(x).replace('Esta noche', 'Esta noite').replace('Hoy', 'Hoje').replace(' y ', ' e ').replace('mañana', 'manhã').replace('noche', 'noite') : x);\n\nconst lugar = enLugar ? m.lugar_nombre : conLote ? T('tu ubicación', 'sua localização') : 'Santa Cruz';\nconst fuentes = Array.isArray(p.fuentes) ? p.fuentes : [];\nconst respondeIa = !!(ia && ia.ok && ia.texto);\nconst pie = respondeIa\n  ? T('IAGRO · Asistente con IA', 'IAGRO · Assistente com IA')\n  : (enLugar ? 'IAGRO · ' + String(m.lugar_nombre).slice(0, 40) : conLote ? T('IAGRO · Según tu ubicación', 'IAGRO · Conforme sua localização') : 'IAGRO · Santa Cruz (general)')\n    + (fuentes.length > 1 ? T(' · promedio de ', ' · média de ') + fuentes.length + T(' fuentes', ' fontes') : '');\nconst PEDIR = '\\n\\n👉 Este pronóstico es de *Santa Cruz en general*. Para el de *tu lote*, toca *📍 Mi ubicación*.';\nconst B = {\n  ubic: T('📍 Mi ubicación', '📍 Minha localização'), radar: '📡 Ver radar', manana: T('📅 Mañana', '📅 Amanhã'),\n  semana: '📅 Ver semana', actualizar: T('🔄 Actualizar', '🔄 Atualizar'),\n  guardar: T('📍 Guardar este lugar', '📍 Salvar este local'), lote: T('🏠 Mi lote', '🏠 Minha lavoura'),\n};\n// Sin ubicación, el primer botón siempre la pide\nconst nav = (a, b) => (conLote ? [a, b] : [B.ubic, a]);\n\nconst to = m.telefono;\nconst base = { messaging_product: 'whatsapp', recipient_type: 'individual', to };\nconst conBotones = (texto, lista, imagen) => ({ ...base, type: 'interactive', interactive: {\n  type: 'button',\n  ...(imagen ? { header: { type: 'image', image: { link: imagen } } } : {}),\n  body: { text: texto.slice(0, 1024) },\n  footer: { text: pie },\n  action: { buttons: [...new Set(lista)].slice(0, 3).map((t, i) => ({ type: 'reply', reply: { id: 'b' + (i + 1), title: t } })) },\n} });\nconst conEnlace = (texto, boton, url) => ({ ...base, type: 'interactive', interactive: {\n  type: 'cta_url', body: { text: texto.slice(0, 1024) }, footer: { text: pie },\n  action: { name: 'cta_url', parameters: { display_text: boton, url } },\n} });\nconst pedirUbicacion = (texto) => ({ ...base, type: 'interactive', interactive: {\n  type: 'location_request_message', body: { text: texto }, action: { name: 'send_location' },\n} });\nconst soloTexto = (texto) => ({ ...base, type: 'text', text: { body: texto, preview_url: false } });\n\n// ---------- Textos con el pronóstico ----------\nconst proxima = dias.find((d) => d.mm >= 1);\nconst iProx = proxima ? dias.indexOf(proxima) : -1;\nconst cuando = (d) => (dias.indexOf(d) === 0 ? T('hoy', 'hoje') : dias.indexOf(d) === 1 ? T('mañana', 'amanhã') : nomDia(d).toLowerCase() + ' ' + d.ddmm);\n\n// \"…, sobre todo en la noche\": el tramo del día con más lluvia\nconst fuerte = (d) => (d.tramo ? T(', sobre todo en la ', ', principalmente à ') + tramo(d.tramo) : '')\n  + (d.acuerdo && d.acuerdo.total > 1 ? ' · ' + d.acuerdo.llueve + T(' de ', ' de ') + d.acuerdo.total + T(' modelos', ' modelos') : '');\nconst rafagaMax = Math.max(0, ...dias.slice(0, 3).map((d) => d.rafaga || 0));\nconst desde = (d) => (d.inicio ? T(' desde las ', ' a partir das ') + d.inicio : '');\nconst unos = (d) => T(', unos ', ', cerca de ') + fmtMm(d.mm) + ' mm';\n\nfunction semana() {\n  let t = proxima\n    ? T('🌧️ Lluvia en ', '🌧️ Chuva em ') + lugar + ': *' + cuando(proxima) + desde(proxima) + unos(proxima) + '*' + (proxima.prob ? ' (' + proxima.prob + '%)' : '') + fuerte(proxima) + '.'\n    : T('☀️ Sin lluvias importantes en ', '☀️ Sem chuvas importantes em ') + lugar + T(' en los próximos días.', ' nos próximos dias.');\n  const antes = iProx === -1 ? dias.slice(0, 7) : dias.slice(0, iProx);\n  const calor = antes.length ? Math.max(...antes.map((d) => d.max ?? -99)) : -99;\n  if (iProx >= 2) t += T('\\nAntes, ', '\\nAntes, ') + iProx + T(' días secos', ' dias secos') + (calor >= 35 ? T(' y con calor (hasta ', ' e com calor (até ') + calor + '°)' : '') + '.';\n  else if (iProx === -1 && calor >= 35) t += T('\\nCon calor: hasta ', '\\nCom calor: até ') + calor + '°.';\n  if (dias.slice(0, 3).filter((d) => d.viento >= 20).length >= 2 || rafagaMax >= 60) {\n    t += T('\\n⚠️ Viento fuerte estos días', '\\n⚠️ Vento forte nestes dias') + (rafagaMax >= 60 ? T(' (ráfagas de hasta ', ' (rajadas de até ') + rafagaMax + ' km/h)' : '') + T(': no conviene fumigar.', ': não é bom pulverizar.');\n  }\n  return t;\n}\n\nfunction delDia() {\n  const i = m.dia === 'hoy' ? 0 : m.dia === 'manana' ? 1 : dias.findIndex((d) => norm(d.nombre) === m.dia);\n  const d = dias[i < 0 ? 0 : i];\n  const etiqueta = i <= 0 ? (d.parcial ? parcial(d.parcial) : T('Hoy', 'Hoje')) : i === 1 ? T('Mañana', 'Amanhã') : nomDia(d);\n  let t = '📍 ' + (conLote ? T('Tu ubicación', 'Sua localização') : 'Santa Cruz (general)') + '\\n*' + etiqueta + ' ' + d.ddmm + ':* ' + (d.min ?? '–') + T('° a ', '° a ') + (d.max ?? '–') + '°\\n';\n  t += d.mm >= 1 ? T('🌧️ Lluvia', '🌧️ Chuva') + desde(d) + unos(d) + (d.prob ? ' (' + d.prob + '%)' : '') + fuerte(d) + '.'\n    : d.mm > 0 ? T('🌦️ Apenas unas gotas (', '🌦️ Só algumas gotas (') + fmtMm(d.mm) + ' mm).' : (d.parcial === 'Esta noche' ? '🌙' : '☀️') + T(' Sin lluvia.', ' Sem chuva.');\n  t += T('\\n💨 Viento ', '\\n💨 Vento ') + d.viento + ' km/h' + (d.dir ? ' ' + d.dir : '') + (d.rafaga ? T(', ráfagas de ', ', rajadas de ') + d.rafaga : '') + '.';\n  if (d.viento >= 20 || (d.rafaga || 0) >= 60) t += T(' No conviene fumigar.', ' Não é bom pulverizar.');\n  else if (d.mm < 1 && !d.parcial) t += T(' Buen día para aplicar, temprano.', ' Bom dia para aplicar, cedo.');\n  return t;\n}\n\nfunction lluvia() {\n  if (!proxima) return T('☀️ Sin lluvias importantes en ', '☀️ Sem chuvas importantes em ') + lugar + T(' en los próximos ', ' nos próximos ') + dias.length + T(' días.', ' dias.');\n  let t = T('🌧️ Próxima lluvia en ', '🌧️ Próxima chuva em ') + lugar + ':\\n*' + cuando(proxima).replace(/^./, (x) => x.toUpperCase()) + desde(proxima) + unos(proxima) + '*' + (proxima.prob ? ' (' + proxima.prob + '%)' : '') + fuerte(proxima) + '.';\n  if (iProx >= 2) t += T('\\nAntes, ', '\\nAntes, ') + iProx + T(' días secos.', ' dias secos.');\n  const despues = dias.slice(iProx + 1).filter((d) => d.mm >= 1);\n  if (despues.length) t += T('\\nDespués: ', '\\nDepois: ') + despues.slice(0, 3).map((d) => corto(d).toLowerCase() + ' ' + fmtMm(d.mm) + ' mm').join(', ') + '.';\n  return t;\n}\n\n// ---------- Plan del cliente: avisos, bloqueo y planes ----------\nconst plan = c.plan || {};\nconst planes = Array.isArray(c.planes) ? c.planes : [];\nconst elegido = c.plan_elegido || null;\nconst B_PLANES = T('💳 Ver planes', '💳 Ver planos');\nconst queVence = plan.tipo === 'pagado' ? T('Tu plan', 'Seu plano') : T('Tu prueba gratis', 'Seu teste grátis');\nlet aviso = '';\nif (plan.estado === 'por_vencer') {\n  const d = Number(plan.dias_restantes);\n  aviso = '⏳ ' + queVence + T(' vence ', ' vence ') + (d <= 0 ? T('*hoy*', '*hoje*') : d === 1 ? T('*mañana*', '*amanhã*') : T('en *', 'em *') + d + T(' días*', ' dias*')) + T('. Toca *', '. Toque em *') + B_PLANES + T('* para seguir sin cortes.', '* para continuar sem cortes.');\n} else if (plan.estado === 'gracia') {\n  const g = Number(plan.gracia_restante);\n  aviso = '⚠️ ' + queVence + T(' terminó. ', ' terminou. ') + (g > 0 ? T('Te quedan *', 'Restam *') + g + (g === 1 ? T(' consulta gratis*', ' consulta grátis*') : T(' consultas gratis*', ' consultas grátis*')) : T('Esta fue tu *última consulta gratis*', 'Esta foi sua *última consulta grátis*')) + T('. Toca *', '. Toque em *') + B_PLANES + '*.';\n}\nconst conAviso = (texto) => (aviso ? texto + '\\n\\n' + aviso : texto);\n// Con aviso, el último botón pasa a ser \"Ver planes\"\nconst botonesCon = (lista) => (aviso ? [...lista.filter((b) => b !== B_PLANES).slice(0, 2), B_PLANES] : lista);\nconst imagenPlanes = SITIO + '/panel/api/whatsapp/planes?v=' + Math.floor(Date.now() / 3600000) + (enBolivia ? '' : '&pais=' + pais.codigo);\nconst MON = String(pais.moneda || 'BOB').toUpperCase();\nconst dinero = (n) => {\n  const v = Number(n).toLocaleString(PT ? 'pt-BR' : 'es-BO', { maximumFractionDigits: 2, minimumFractionDigits: Number(n) % 1 ? 2 : 0 });\n  return MON === 'BOB' ? 'Bs ' + v : MON === 'BRL' ? 'R$ ' + v : MON === 'ARS' ? '$ ' + v : MON === 'USD' ? 'US$ ' + v : v + ' ' + MON;\n};\nconst ordenPlanes = [...planes].sort((a, b) => Number(!!b.destacado) - Number(!!a.destacado));   // el recomendado primero\n// Un solo QR para todos los planes: el del plan recomendado (o el primero que tenga QR)\nconst conQr = planes.find((x) => x.destacado && x.qr) || planes.find((x) => x.qr);\n// ?v= cambia al subir otro QR: WhatsApp guarda la imagen por su dirección y si no, manda la vieja\nconst urlQr = (x) => SITIO + '/panel/api/whatsapp/qr/' + x.id + '?v=' + (x.qr_v || '');\nconst qrUrl = conQr ? urlQr(conQr) : null;\nconst desdeMes = planes.length ? Math.round(Math.min(...planes.map((x) => Number(x.por_mes) || (Number(x.monto) * 30) / Math.max(Number(x.dias), 1)))) : null;\nfunction mensajePlanes(intro) {\n  // Vio el QR: una foto en las próximas 48 h es el comprobante\n  memoria.qr = memoria.qr || {};\n  memoria.qr[m.telefono] = Date.now();\n  for (const [k, v] of Object.entries(memoria.qr)) if (v < Date.now() - 3 * 86400000) delete memoria.qr[k];\n  const lineas = ordenPlanes.map((x) => '• *' + x.nombre + '*: ' + (x.precio || dinero(x.monto)) + (x.por_mes ? ' (' + dinero(x.por_mes) + T('/mes)', '/mês)') : '') + (x.destacado ? T(' ⭐ el más elegido', ' ⭐ o mais escolhido') : ''));\n  const arriba = (intro ? intro + '\\n\\n' : '') + T('💳 *Planes IAGRO*\\n', '💳 *Planos IAGRO*\\n');\n  if (!planes.length) return soloTexto(arriba + T('Escríbenos y un asesor te cuenta los planes.', 'Escreva para nós e um atendente explica os planos.'));\n  const como = pais.pago_texto\n    ? String(pais.pago_texto)\n    : qrUrl\n      ? T('Paga con este QR, toca el plan que elegiste y envíame aquí la *foto del comprobante* 📸. Te activo el plan al momento. 🌱',\n        'Pague com este QR, toque no plano que escolheu e me envie aqui a *foto do comprovante* 📸. Ativamos seu plano na hora. 🌱')\n      : T('Toca el plan que quieres y te envío el *QR para pagar* 👇', 'Toque no plano que deseja e eu envio o *QR para pagar* 👇');\n  return conBotones(arriba + lineas.join('\\n') + '\\n\\n' + como, ordenPlanes.slice(0, 3).map((x) => x.boton), qrUrl || imagenPlanes);\n}\nlet pasarAsesor = false;\nlet notaAsesor = null;\nlet etiquetasNuevas = ['humano', 'pago_pendiente'];   // al pasar a un asesor (pedido de pago)\nlet asignar = 0;\n// Radar libre unos días después de vencer (gancho): radar_extra_dias\nconst radarLibre = m.intent === 'RADAR' && plan.estado === 'bloqueado' && plan.dias_restantes != null\n  && Number(plan.dias_restantes) >= -Math.max(0, Number(cfg.radar_extra_dias ?? 3));\n// Horario de atención (hora de Bolivia, UTC-4): para \"quiero hablar con un asesor\"\nfunction atencion() {\n  const bo = new Date(Date.now() - 4 * 3600000);\n  const rango = (d) => (d === 0 ? '' : String(d === 6 ? (cfg.atencion_sabado ?? '08:00-12:00') : (cfg.atencion_semana ?? '08:00-19:00')).trim());\n  const aMin = (x) => { const [h, mi] = x.split(':').map(Number); return h * 60 + mi; };\n  const hoy = bo.getUTCDay();\n  const ahora = bo.getUTCHours() * 60 + bo.getUTCMinutes();\n  const r = rango(hoy);\n  if (r) {\n    const [a, b] = r.split('-');\n    if (ahora >= aMin(a) && ahora < aMin(b)) return { abierto: true };\n    if (ahora < aMin(a)) return { abierto: false, cuando: T('hoy desde las ', 'hoje a partir das ') + a + T('', ' (horário da Bolívia)') };\n  }\n  const NOMBRES = PT\n    ? ['no domingo', 'na segunda', 'na terça', 'na quarta', 'na quinta', 'na sexta', 'no sábado']\n    : ['el domingo', 'el lunes', 'el martes', 'el miércoles', 'el jueves', 'el viernes', 'el sábado'];\n  for (let i = 1; i <= 7; i++) {\n    const d = (hoy + i) % 7;\n    const r2 = rango(d);\n    if (r2) return { abierto: false, cuando: (i === 1 ? T('mañana', 'amanhã') : NOMBRES[d]) + T(' desde las ', ' a partir das ') + r2.split('-')[0] + T('', ' (horário da Bolívia)') };\n  }\n  return { abierto: false, cuando: T('apenas pueda', 'assim que puder') };\n}\nfunction pasarAPersona(textoCliente) {\n  const h = atencion();\n  pasarAsesor = true;\n  etiquetasNuevas = ['humano'];\n  asignar = Math.max(0, Number(cfg.chatwoot_asesor_id) || 0);\n  notaAsesor = '👤 Pidió hablar con una persona: «' + String(textoCliente || '').slice(0, 200) + '». El bot queda en pausa hasta que quites la etiqueta *humano*.';\n  return h;\n}\n\n// ---------- Respuesta según la intención ----------\nconst radarUrl = SITIO + '/radar/' + (conLote && c.id ? c.id : 'santa-cruz');\nconst imagen = p.imagen ? SITIO + p.imagen : null;\nconst NECESITA_DATOS = ['SEMANA', 'DIA', 'LLUVIA', 'UBICACION_RECIBIDA', 'INVITACION', 'LUGAR'];\nconst CON_PRONOSTICO = ['SEMANA', 'DIA', 'LLUVIA', 'RADAR', 'LUGAR'];\n// Fuera de Bolivia, sin ubicación no hay pronóstico \"general\" (el general es de Santa Cruz): se pide la ubicación\nconst pedirLoteFuera = !enBolivia && !conLote && ['SEMANA', 'DIA', 'LLUVIA', 'INVITACION'].includes(m.intent);\nlet cuerpo, resumen;\n\nif (elegido) {\n  // Tocó el botón de un plan: su QR y la conversación pasa a un asesor hasta que verifique el pago\n  pasarAsesor = true;\n  notaAsesor = '💳 Pidió el plan *' + elegido.nombre + '* (' + elegido.precio + ', ' + (pais.nombre || 'Bolivia') + '). Cuando verifiques el pago, pon la etiqueta *pago_verificado* (o *pago_rechazado*): el plan se activa solo y el chat vuelve al bot.';\n  const qrElegido = elegido.qr ? urlQr(elegido) : qrUrl;\n  if (qrElegido) {\n    memoria.qr = memoria.qr || {};\n    memoria.qr[m.telefono] = Date.now();\n    resumen = T('💳 *Plan ', '💳 *Plano ') + elegido.nombre + ' · ' + elegido.precio + '*\\n\\n'\n      + T('1️⃣ Escanea este QR con la app de tu banco y paga *', '1️⃣ Escaneie este QR com o app do seu banco e pague *') + elegido.precio + '*.\\n'\n      + T('2️⃣ Envía aquí la *foto del comprobante* 📸\\n\\nUn asesor verifica tu pago y activa tu plan ✅', '2️⃣ Envie aqui a *foto do comprovante* 📸\\n\\nUm atendente confere o pagamento e ativa seu plano ✅');\n    cuerpo = { ...base, type: 'image', image: { link: qrElegido, caption: resumen } };\n  } else {\n    resumen = T('💳 Elegiste el plan *', '💳 Você escolheu o plano *') + elegido.nombre + ' · ' + elegido.precio + T('*. En un momento un asesor te envía el QR para pagar.', '*. Em instantes um atendente envia o QR para pagar.');\n    cuerpo = soloTexto(resumen);\n  }\n} else if (m.intent === 'VER_PLANES' || m.intent === 'ELEGIR_PLAN') {   // ELEGIR_PLAN sin plan: un botón viejo\n  const intro = plan.estado === 'bloqueado' || plan.estado === 'gracia'\n    ? '⛔ ' + queVence + T(' terminó: elige un plan para seguir recibiendo el pronóstico y las alertas de tu lote.', ' terminou: escolha um plano para continuar recebendo a previsão e os alertas da sua lavoura.')\n    : plan.estado === 'por_vencer' ? aviso.replace(/ (Toca|Toque em) .*$/, '') : '';\n  cuerpo = mensajePlanes(intro);\n  resumen = cuerpo.interactive ? cuerpo.interactive.body.text : cuerpo.text.body;\n} else if (plan.acceso === false && (CON_PRONOSTICO.includes(m.intent) || m.ia) && !radarLibre) {\n  // Sin plan ni consultas de gracia: un adelanto (sin la hora ni los mm) y el QR con los planes\n  const desdeTxt = desdeMes ? T(' desde ', ' a partir de ') + dinero(desdeMes) + T('/mes', '/mês') : '';\n  const cuandoLlueve = proxima ? (iProx === 0 ? T('hoy', 'hoje') : iProx === 1 ? T('mañana', 'amanhã') : T('el ', 'na ') + nomDia(proxima).toLowerCase()) : '';\n  const adelanto = proxima && conLote\n    ? T('🌧️ Hay lluvia prevista *', '🌧️ Há chuva prevista *') + cuandoLlueve + T('* en tu ', '* na sua ') + (c.lat != null ? T('lote', 'lavoura') : T('zona', 'região')) + T('. Para ver la hora, los milímetros y las alertas, activa tu plan', '. Para ver o horário, os milímetros e os alertas, ative seu plano') + desdeTxt + '.'\n    : T('🌦️ Activa tu plan', '🌦️ Ative seu plano') + desdeTxt + T(' para recibir el pronóstico de tu lote y el aviso cuando cambie el tiempo.', ' para receber a previsão da sua lavoura e o aviso quando o tempo mudar.');\n  cuerpo = mensajePlanes('⛔ *' + queVence + T(' terminó.*\\n', ' terminou.*\\n') + adelanto);\n  resumen = cuerpo.interactive ? cuerpo.interactive.body.text : cuerpo.text.body;\n} else if (m.intent === 'COMPROBANTE') {\n  // Foto o PDF después de ver el QR: lo revisa el asesor (etiqueta pago_pendiente; el bot sigue respondiendo)\n  resumen = T('✅ Recibimos tu comprobante. En breve activamos tu plan.', '✅ Recebemos seu comprovante. Em breve ativamos seu plano.');\n  cuerpo = soloTexto(resumen);\n  pasarAsesor = true;\n  etiquetasNuevas = ['pago_pendiente'];\n  notaAsesor = '📸 Llegó una foto o archivo después de ver el QR (' + (pais.nombre || 'Bolivia') + '): puede ser el comprobante. Si eligió un plan, pon *pago_verificado*; si no, actívalo en el panel → Usuarios → Marcar pagado, y quita la etiqueta pago_pendiente.';\n} else if (m.intent === 'HUMANO') {\n  // Pide una persona: etiqueta humano (el bot se pausa hasta que la quites) y, si está configurado, se asigna al asesor\n  const h = pasarAPersona(m.texto);\n  if (h.abierto) {\n    resumen = T('👤 Te paso con un asesor de IAGRO. En un momento te responde por aquí.', '👤 Vou te passar para um atendente da IAGRO. Em instantes ele responde por aqui.');\n    cuerpo = soloTexto(resumen);\n  } else {\n    resumen = T('👤 Te atiendo personalmente ', '👤 Um atendente fala com você ') + h.cuando + T('. Mientras tanto puedes ver el radar 📡', '. Enquanto isso, você pode ver o radar 📡');\n    cuerpo = conEnlace(resumen, 'Ver radar', radarUrl);\n  }\n} else if (m.intent === 'VOZ_ILEGIBLE') {\n  resumen = T('🎙️ No pude escuchar bien tu nota de voz. ¿Me lo escribes? Por ejemplo: *¿llueve mañana?*', '🎙️ Não consegui ouvir bem seu áudio. Pode escrever? Por exemplo: *vai chover amanhã?*');\n  cuerpo = conBotones(resumen, nav(B.semana, B.radar));\n} else if (m.intent === 'LUGAR_NO_ENCONTRADO') {\n  resumen = T('😕 No encontré «', '😕 Não encontrei «') + String(m.lugar_buscado || '').slice(0, 40) + T('». Escribe el nombre del pueblo más cercano (ej. *lluvia para Montero*) o envíame la ubicación con 📎.', '». Escreva o nome da cidade mais próxima (ex. *chuva em Sorriso*) ou me envie a localização pelo 📎.');\n  cuerpo = pedirUbicacion(resumen);\n} else if (respondeIa) {\n  // Respondió la IA (con el pronóstico real del lote): su texto y los botones que sugirió\n  if (ia.lugar && ia.lugar.lat != null) {\n    memoria.lugares = memoria.lugares || {};\n    memoria.lugares[m.telefono] = { lat: ia.lugar.lat, lon: ia.lugar.lon, nombre: ia.lugar.nombre, t: Date.now() };\n  }\n  const MAPA = { semana: B.semana, manana: B.manana, radar: B.radar, planes: B_PLANES, ubicacion: B.ubic, guardar_lugar: B.guardar };\n  let lista = (Array.isArray(ia.botones) ? ia.botones : []).map((b) => MAPA[b]).filter(Boolean);\n  if (!conLote && !lista.includes(B.ubic)) lista = [B.ubic, ...lista];\n  if (!lista.length) lista = nav(B.semana, B.radar);\n  resumen = conAviso(String(ia.texto));\n  if (ia.asesor) {\n    const h = pasarAPersona(m.texto);\n    notaAsesor = '🤖➡️👤 La IA pasó la conversación a un asesor. El cliente escribió: «' + String(m.texto || '').slice(0, 200) + '». Quita la etiqueta *humano* para que vuelva el bot.';\n    if (!h.abierto) resumen += T('\\n\\n👤 Un asesor te escribe ', '\\n\\n👤 Um atendente vai te escrever ') + h.cuando + '.';\n  }\n  cuerpo = conBotones(resumen, botonesCon(lista));\n} else if (pedirLoteFuera) {\n  resumen = (m.saludo || m.intent === 'INVITACION' ? T('¡Hola', 'Olá') + (nombre ? ' ' + nombre : '') + '! 👋 ' : '')\n    + T('Para darte el pronóstico de lluvia de *tu lote*, toca *Enviar ubicación* y elige el punto en el mapa. 📍',\n      'Para te dar a previsão de chuva da *sua lavoura*, toque em *Enviar localização* e escolha o ponto no mapa. 📍');\n  cuerpo = pedirUbicacion(resumen);\n} else if (NECESITA_DATOS.includes(m.intent) && !dias.length) {\n  resumen = T('⚠️ No pude traer el pronóstico en este momento. Intenta de nuevo en unos minutos.', '⚠️ Não consegui trazer a previsão agora. Tente de novo em alguns minutos.');\n  cuerpo = conBotones(resumen, [B.actualizar, B.radar]);\n} else if (m.intent === 'RADAR') {\n  resumen = T('📡 Radar de lluvia en vivo ', '📡 Radar de chuva ao vivo ') + (conLote ? T('centrado en *tu ubicación*', 'centrado na *sua localização*') : T('de *Santa Cruz*', 'de *Santa Cruz*')) + T('. Toca el botón para verlo y mover el mapa.', '. Toque no botão para ver e mover o mapa.')\n    + (conLote ? '' : T('\\n\\nPara verlo sobre tu lote, envíame tu ubicación con 📎.', '\\n\\nPara ver sobre sua lavoura, me envie sua localização pelo 📎.'));\n  resumen = radarLibre ? resumen + T('\\n\\n🎁 El radar sigue libre unos días más. Para el pronóstico de tu lote, escribe *planes*.', '\\n\\n🎁 O radar continua liberado por mais alguns dias. Para a previsão da sua lavoura, escreva *planos*.') : conAviso(resumen);\n  cuerpo = conEnlace(resumen, 'Ver radar', radarUrl);\n} else if (m.intent === 'UBICACION_ILEGIBLE') {\n  resumen = T('😕 No pude leer la ubicación de ese enlace. Toca *Enviar ubicación* y elige el punto de tu lote en el mapa.', '😕 Não consegui ler a localização desse link. Toque em *Enviar localização* e escolha o ponto da sua lavoura no mapa.');\n  cuerpo = pedirUbicacion(resumen);\n} else if (m.intent === 'PEDIR_UBICACION') {\n  resumen = T('📍 Toca *Enviar ubicación* y elige el punto de tu lote (puedes mover el mapa hasta tu parcela). Solo la usamos para tu pronóstico y tu radar.', '📍 Toque em *Enviar localização* e escolha o ponto da sua lavoura (você pode mover o mapa até o talhão). Só usamos para sua previsão e seu radar.');\n  cuerpo = pedirUbicacion(resumen);\n} else if (m.intent === 'GRACIAS') {\n  resumen = T('¡A la orden', 'Por nada') + (nombre ? ', ' + nombre : '') + T('! 🌾 Escríbeme *lluvia*, *mañana* o *radar* cuando quieras.', '! 🌾 Escreva *chuva*, *amanhã* ou *radar* quando quiser.');\n  cuerpo = soloTexto(resumen);\n} else if (m.intent === 'FUERA') {\n  resumen = T('Por ahora solo te ayudo con el *pronóstico* y el *radar* de lluvia 🌦️', 'Por enquanto só posso ajudar com a *previsão* e o *radar* de chuva 🌦️');\n  cuerpo = conBotones(resumen, nav(B.semana, B.radar));\n} else if (enLugar) {\n  memoria.lugares = memoria.lugares || {};\n  memoria.lugares[m.telefono] = { lat: m.lugar_lat, lon: m.lugar_lon, nombre: m.lugar_nombre, t: Date.now() };\n  for (const [k, v] of Object.entries(memoria.lugares)) if (v.t < Date.now() - 7 * 86400000) delete memoria.lugares[k];\n  const cuerpoLugar = m.dia ? delDia().replace(/^📍 [^\\n]*/, '📍 *' + m.lugar_nombre + '*') : '📍 *' + m.lugar_nombre + '*\\n' + semana();\n  resumen = conAviso(cuerpoLugar + T('\\n\\n¿Es tu zona? Toca *📍 Guardar este lugar* y te muestro siempre su pronóstico.', '\\n\\nÉ sua região? Toque em *📍 Salvar este local* e eu mostro sempre a previsão dele.'));\n  cuerpo = conBotones(resumen, botonesCon([B.guardar, B.lote]), m.dia ? null : imagen);\n} else if (m.intent === 'DIA') {\n  resumen = conAviso(delDia() + (conLote ? '' : PEDIR));\n  cuerpo = conBotones(resumen, botonesCon(nav(B.semana, B.radar)));\n} else if (m.intent === 'LLUVIA') {\n  resumen = conAviso(lluvia() + (conLote ? '' : PEDIR));\n  cuerpo = conBotones(resumen, botonesCon(nav(B.radar, B.semana)));\n} else {\n  // SEMANA, UBICACION_RECIBIDA, INVITACION: el primer mensaje, con la imagen de 7 días\n  let antes = '';\n  if (m.intent === 'UBICACION_RECIBIDA') antes = T('✅ *Ubicación ', '✅ *Localização ') + (c.nuevo ? T('guardada', 'salva') : T('actualizada', 'atualizada')) + T('.* Desde ahora te muestro el pronóstico de ese punto.\\n\\n', '.* A partir de agora mostro a previsão desse ponto.\\n\\n');\n  else if (m.intent === 'INVITACION') antes = T('¡Hola', 'Olá') + (nombre ? ' ' + nombre : '') + T('! 👋 Te invitaron a *IAGRO*: pronóstico y radar de lluvia para tu campo.\\n\\n', '! 👋 Você foi convidado para a *IAGRO*: previsão e radar de chuva para sua lavoura.\\n\\n');\n  else if (m.saludo) antes = T('¡Hola', 'Olá') + (nombre ? ' ' + nombre : '') + '! 👋\\n\\n';\n  resumen = conAviso(antes + semana() + (conLote ? '' : PEDIR));\n  cuerpo = conBotones(resumen, botonesCon(conLote ? [B.radar, B.manana, B.actualizar] : [B.ubic, B.radar, B.manana]), imagen);\n}\n\nreturn [{ json: {\n  meta_url: 'https://graph.facebook.com/' + String(cfg.whatsapp_api_version || 'v25.0').trim() + '/' + String(cfg.whatsapp_phone_number_id || '1356446567560317').trim() + '/messages',\n  meta_cuerpo: cuerpo,\n  resumen,\n  // Nota privada para el asesor en Chatwoot, y si la conversación pasa a un asesor (pedido de pago)\n  nota: notaAsesor || (respondeIa ? '🧠 IA' + (m.voz ? ' · 🎙️ «' + String(m.texto).slice(0, 300) + '»' : '') + ': ' : (m.voz ? '🎙️ «' + String(m.texto).slice(0, 300) + '»\\n🤖 ' : '🤖 ')) + (notaAsesor ? '' : resumen),\n  pasar_asesor: pasarAsesor,\n  etiquetas: [...new Set([...(m.etiquetas || []), ...(pasarAsesor ? etiquetasNuevas : [])])],\n  asignar,\n  conversacion: String(cfg.chatwoot_url_publica || '').replace(/\\/+$/, '') + '/api/v1/accounts/' + cfg.chatwoot_account_id + '/conversations/' + m.conversation_id,\n  chatwoot: String(cfg.chatwoot_url_publica || '').replace(/\\/+$/, '') + '/api/v1/accounts/' + cfg.chatwoot_account_id + '/conversations/' + m.conversation_id + '/messages',\n} }];\n"
       },
       "name": "Armar respuesta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
+        2860,
         0
       ],
       "id": "d4c2b1a0-0010-4c00-9000-000000000010"
@@ -223,7 +223,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        1980,
+        3080,
         0
       ],
       "credentials": {
@@ -252,7 +252,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2220,
+        3320,
         -120
       ],
       "credentials": {
@@ -271,7 +271,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2220,
+        3320,
         120
       ],
       "id": "d4c2b1a0-0013-4c00-9000-000000000013"
@@ -293,7 +293,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2440,
+        3540,
         120
       ],
       "credentials": {
@@ -321,7 +321,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2660,
+        3760,
         120
       ],
       "credentials": {
@@ -362,7 +362,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2440,
+        3540,
         -120
       ]
     },
@@ -384,7 +384,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        2660,
+        3760,
         -180
       ],
       "credentials": {
@@ -423,7 +423,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2880,
+        3980,
         -180
       ],
       "id": "d4c2b1a0-0018-4c00-9000-000000000018"
@@ -445,7 +445,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        3100,
+        4200,
         -200
       ],
       "id": "d4c2b1a0-0019-4c00-9000-000000000019",
@@ -456,6 +456,147 @@
         }
       },
       "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cond-¿Nota ",
+              "leftValue": "={{ !!$('Mensaje entrante').first().json.audio_url && $('Configuración').first().json.cfg.ia_voz !== false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Nota de voz?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        660,
+        0
+      ],
+      "id": "2756c7a9-7905-4882-ad81-306279999978"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($('Configuración').first().json.cfg.sitio_url || 'https://iagro-360.com').replace(/\\/+$/, '') + '/panel/api/whatsapp/voz' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-token",
+              "value": "={{ $('Configuración').first().json.cfg.wa_api_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $('Mensaje entrante').first().json.audio_url, telefono: $('Mensaje entrante').first().json.telefono }) }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "name": "Transcribir voz (panel)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        880,
+        -160
+      ],
+      "onError": "continueRegularOutput",
+      "id": "e41856ef-ad0b-4d17-9aee-453322f0acaf"
+    },
+    {
+      "parameters": {
+        "jsCode": "// El mensaje listo para entender: el texto escrito o el de la nota de voz (ya pasada a texto por el panel)\nconst m = $('Mensaje entrante').first().json;\nlet texto = String(m.texto || '');\nlet voz = false;\nlet vozFallo = false;\nif (m.audio_url) {\n  let v = null;\n  try { v = $('Transcribir voz (panel)').first().json; } catch (_) { /* sin transcripción */ }\n  if (v && v.ok && v.texto) { texto = (texto ? texto + ' ' : '') + String(v.texto); voz = true; }\n  else if (!texto) vozFallo = true;\n}\n// \"Lluvia para Montero\", \"chuva em Sorriso\": el lugar se busca por nombre (no si es \"para mañana\", \"en la noche\"…)\nconst tx = texto.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[¿?¡!.,;:]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst ml = tx.match(/(?:lluvia|llueve|llover\\w*|llovi\\w*|pronostico|clima|tiempo|chuva|chove|chover\\w*|previsao)\\s+(?:para|en|de|em|no|na)\\s+([a-zñ][a-zñ ]{2,40})$/);\nconst lugarPedido = ml && !/^(la|el|los|las|mi|mis|tu|su|esta|este|estos|estas|hoy|manana|noche|tarde|semana|zona|lote|campo|parcela|aqui|aca|casa|ahora|rato|dias?|proxim\\w*|minha|meu|hoje|amanha|noite|fazenda|lavoura|roca|agora|essa|esse)\\b/.test(ml[1]) ? ml[1].trim() : null;\nreturn [{ json: { ...m, texto, voz, voz_fallo: vozFallo, lugar_pedido: lugarPedido } }];\n"
+      },
+      "name": "Mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "id": "cd048908-e402-43c7-ace9-386875811f14"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cond-¿Respo",
+              "leftValue": "={{ $('Intención').first().json.ia === true && $('Cliente').first().json.c?.plan?.acceso !== false && !$('Cliente').first().json.c?.plan_elegido }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Responde la IA?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2420,
+        0
+      ],
+      "id": "438b4ff6-3a43-4041-9616-5f2429e3ad88"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($('Configuración').first().json.cfg.sitio_url || 'https://iagro-360.com').replace(/\\/+$/, '') + '/panel/api/whatsapp/agente' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-token",
+              "value": "={{ $('Configuración').first().json.cfg.wa_api_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ telefono: $('Intención').first().json.telefono, texto: $('Intención').first().json.texto, voz: !!$('Intención').first().json.voz, nombre: $('Intención').first().json.nombre_whatsapp, pais: $('Cliente').first().json.c?.pais || null, lugar: $('Intención').first().json.lugar_nombre || ($('Cliente').first().json.c?.lat != null ? ($('Cliente').first().json.c?.nombre || null) : null), con_lote: $('Intención').first().json.lugar_lat != null || $('Cliente').first().json.c?.lat != null, dias: ($('Intención').first().json.lugar_lat != null || $('Cliente').first().json.c?.lat != null) ? ($('Pronóstico (panel)').first().json.dias || []) : [], plan: $('Cliente').first().json.c?.plan || null, planes: ($('Cliente').first().json.c?.planes || []).map(p => ({ nombre: p.nombre, precio: p.precio, dias: p.dias, por_mes: p.por_mes, destacado: p.destacado })) }) }}",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "name": "Agente IA (panel)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2640,
+        -160
+      ],
+      "onError": "continueRegularOutput",
+      "id": "e7c89106-b4da-4644-8e89-1a19cb6a3dcc"
     }
   ],
   "pinData": {},
@@ -486,7 +627,7 @@
       "main": [
         [
           {
-            "node": "¿Trae enlace o coordenadas?",
+            "node": "¿Nota de voz?",
             "type": "main",
             "index": 0
           }
@@ -548,7 +689,7 @@
       "main": [
         [
           {
-            "node": "Armar respuesta",
+            "node": "¿Responde la IA?",
             "type": "main",
             "index": 0
           }
@@ -650,6 +791,75 @@
           }
         ],
         []
+      ]
+    },
+    "¿Nota de voz?": {
+      "main": [
+        [
+          {
+            "node": "Transcribir voz (panel)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribir voz (panel)": {
+      "main": [
+        [
+          {
+            "node": "Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje": {
+      "main": [
+        [
+          {
+            "node": "¿Trae enlace o coordenadas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Responde la IA?": {
+      "main": [
+        [
+          {
+            "node": "Agente IA (panel)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Armar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente IA (panel)": {
+      "main": [
+        [
+          {
+            "node": "Armar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },

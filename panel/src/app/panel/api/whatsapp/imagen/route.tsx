@@ -14,6 +14,7 @@ export async function GET(req: Request) {
   const p: ParamsImagen = {
     lat: q.get('lat') ?? '', lon: q.get('lon') ?? '', lugar: q.get('lugar') ?? '',
     general: q.get('general') === '1' ? '1' : '0', hora: q.get('hora') ?? '',
+    ...(q.get('idioma') === 'pt' ? { idioma: 'pt' as const } : {}),
   };
   if (!firmaImagenValida(p, q.get('s'))) return new Response('Imagen no válida', { status: 403 });
   try {

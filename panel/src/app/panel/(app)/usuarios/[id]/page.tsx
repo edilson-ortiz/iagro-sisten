@@ -22,6 +22,9 @@ import { pronosticoDeUsuario } from '@/lib/datos-alertas';
 import { consumoDeUsuario } from '@/lib/datos-consumo';
 import { textoFalta } from '@/lib/situacion-alerta';
 import { MODULOS } from '@/lib/modulos';
+import { CambiarPais } from '@/components/usuarios/cambiar-pais';
+import { opcionesPaises } from '@/lib/datos-paises';
+import { query, sql } from '@/lib/db';
 import { fmtFecha, fmtFechaHora, fmtMonto, fmtTelefono, iniciales, urlRadar, urlVentusky } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Ficha de usuario' };
@@ -56,6 +59,16 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
     planesActivos(), hoyLocal(), datosChatwoot(), pronosticoDeUsuario(id), consumoDeUsuario(id), extrasDeUsuario(id),
   ]);
   const falta = textoFalta(pron?.proxima_lluvia ?? null);
+  const [paises, [ia]] = await Promise.all([
+    opcionesPaises(),
+    query<{ fijo: string | null; detectado: string; cultivo: string | null; siembra: string | null; mensajes: number }>(sql`
+      SELECT u.pais AS fijo, bot_clima.wa_pais(u.telefono)->>'codigo' AS detectado, pf.cultivo, pf.siembra::text AS siembra,
+             (SELECT count(*)::int FROM bot_clima.wa_ia_mensajes m WHERE m.telefono = u.telefono) AS mensajes
+        FROM bot_clima.usuarios u LEFT JOIN bot_clima.wa_perfil_ia pf ON pf.telefono = u.telefono
+       WHERE u.id = ${id}`).catch(() => []),
+  ]);
+  // El país "según el número" (sin contar el puesto a mano)
+  const porNumero = ia?.fijo ? null : ia?.detectado;
 
   const urlChatwoot = u.chatwoot_contact_id && cw.url
     ? `${cw.url.replace(/\/$/, '')}/app/accounts/${cw.cuenta}/contacts/${u.chatwoot_contact_id}`
@@ -121,6 +134,24 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
               </>
             )}
             <Dato label="Registrado">{fmtFecha(u.fecha_registro)}</Dato>
+            {ia && (
+              <Dato label="País del bot">
+                <CambiarPais usuarioId={id} actual={ia.fijo} detectado={porNumero ?? ''} paises={paises} />
+                <span className="block text-xs font-normal text-muted-foreground">Idioma, planes, moneda y QR de pago</span>
+              </Dato>
+            )}
+            {ia && (ia.cultivo || ia.mensajes > 0) && (
+              <Dato label="Agente con IA">
+                <Link href={`/panel/ia?tel=${u.telefono}`} className="hover:underline">
+                  {ia.mensajes} mensaje{ia.mensajes === 1 ? '' : 's'}
+                </Link>
+                {ia.cultivo && (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    Cultivo: {ia.cultivo}{ia.siembra ? ` · sembró el ${fmtFecha(ia.siembra)}` : ''}
+                  </span>
+                )}
+              </Dato>
+            )}
             {tokens && (
               <Dato label="Tokens del ciclo">
                 <Link href="/panel/consumo" className={tokens.usados >= tokens.limite ? 'text-estado-vencido hover:underline' : 'hover:underline'}>

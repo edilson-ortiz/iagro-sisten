@@ -1,5 +1,6 @@
 import 'server-only';
 import { query, sql } from '@/lib/db';
+import { dinero, paisDe, t } from '@/lib/pais-wa';
 
 /**
  * Verificación del pago en Chatwoot: el asesor pone la etiqueta pago_verificado (o pago_rechazado) en la
@@ -68,10 +69,15 @@ export async function pagoEnChatwoot(conv: Conversacion) {
   // Vuelve al bot: sin etiquetas de pago y sin asesor asignado (el bot no responde a chats asignados)
   await post(`/conversations/${conv.id}/labels`, { labels: etiquetas.filter((x) => !DE_PAGO.includes(x)) });
   await post(`/conversations/${conv.id}/assignments`, { assignee_id: null }).catch(() => {});
+  const { idioma } = await paisDe(tel);
   await post(mensajes, {
     content: res.aprobado
-      ? `🎉 *¡Pago confirmado!* Tu plan *${res.plan}* está activo hasta el *${fecha(res.vence_el!)}*.\n\nEscribe *hola* para ver el pronóstico de tu lote. ¡Gracias por confiar en IAGRO! 🌾`
-      : `😕 No pudimos verificar tu pago del plan *${res.plan}*.\n\nRevisa el comprobante o escríbenos: un asesor te ayuda. Para ver los planes otra vez, escribe *planes*.`,
+      ? t(idioma,
+        `🎉 *¡Pago confirmado!* Tu plan *${res.plan}* está activo hasta el *${fecha(res.vence_el!)}*.\n\nEscribe *hola* para ver el pronóstico de tu lote. ¡Gracias por confiar en IAGRO! 🌾`,
+        `🎉 *Pagamento confirmado!* Seu plano *${res.plan}* está ativo até *${fecha(res.vence_el!)}*.\n\nEscreva *oi* para ver a previsão da sua lavoura. Obrigado por confiar na IAGRO! 🌾`)
+      : t(idioma,
+        `😕 No pudimos verificar tu pago del plan *${res.plan}*.\n\nRevisa el comprobante o escríbenos: un asesor te ayuda. Para ver los planes otra vez, escribe *planes*.`,
+        `😕 Não conseguimos confirmar seu pagamento do plano *${res.plan}*.\n\nConfira o comprovante ou escreva para nós: um atendente te ajuda. Para ver os planos de novo, escreva *planos*.`),
     message_type: 'outgoing',
     private: false,
   });
@@ -82,13 +88,14 @@ export async function comprobanteEnChatwoot(telefono: string, conversacion: numb
   const [r] = await query<{ r: { plan: string | null; monto: number } | null }>(sql`SELECT bot_clima.comprobante_recibido(${telefono}) AS r`);
   if (!r?.r) return;
   const post = await chatwoot();
+  const pais = await paisDe(telefono);
   await post(`/conversations/${conversacion}/messages`, {
-    content: `📸 Llegó el comprobante del plan *${r.r.plan ?? '—'}* (${r.r.monto} Bs). Verifícalo y pon la etiqueta *${ETIQUETA_VERIFICADO}* (o *${ETIQUETA_RECHAZADO}*).`,
+    content: `📸 Llegó el comprobante del plan *${r.r.plan ?? '—'}* (${dinero(r.r.monto, pais.moneda)}${pais.codigo !== 'BO' ? ` · ${pais.nombre}` : ''}). Verifícalo y pon la etiqueta *${ETIQUETA_VERIFICADO}* (o *${ETIQUETA_RECHAZADO}*).`,
     message_type: 'outgoing', private: true,
   });
 }
 
-type Pedido = { id: number; telefono: string; conv: number | null; plan: string | null; monto: number; liberar: boolean };
+type Pedido = { id: number; telefono: string; conv: number | null; plan: string | null; monto: number; moneda: string | null; liberar: boolean };
 
 /**
  * Cada minuto (trabajador del panel): a los pedidos sin pagar y sin comprobante, un recordatorio a las
@@ -100,7 +107,7 @@ export async function revisarPedidos() {
       SELECT GREATEST(bot_clima.cfg_num('pago_pendiente_horas', 4), 1) AS liberar,
              GREATEST(bot_clima.cfg_num('pago_recordatorio_horas', 2), 0) AS recordar
     )
-    SELECT pe.id, pe.telefono, pe.chatwoot_conversation_id AS conv, pl.nombre AS plan, pe.monto,
+    SELECT pe.id, pe.telefono, pe.chatwoot_conversation_id AS conv, pl.nombre AS plan, pe.monto, pl.moneda,
            pe.creado_el < now() - make_interval(hours => cfg.liberar::int) AS liberar
       FROM bot_clima.pagos_pedidos pe CROSS JOIN cfg
       LEFT JOIN bot_clima.planes pl ON pl.id = pe.plan_id
@@ -113,11 +120,14 @@ export async function revisarPedidos() {
 
   for (const p of pedidos) {
     try {
+      const { idioma } = await paisDe(p.telefono);
       if (!p.liberar) {
         await query(sql`UPDATE bot_clima.pagos_pedidos SET recordado_el = now() WHERE id = ${p.id}`);
         if (p.conv) {
           await post(`/conversations/${p.conv}/messages`, {
-            content: `👋 ¿Pudiste pagar tu plan *${p.plan ?? ''}* (${p.monto} Bs)?\n\nEnvía aquí la *foto del comprobante* 📸 y lo activamos. Si prefieres otro plan, escribe *planes*.`,
+            content: t(idioma,
+              `👋 ¿Pudiste pagar tu plan *${p.plan ?? ''}* (${dinero(p.monto, p.moneda ?? 'BOB')})?\n\nEnvía aquí la *foto del comprobante* 📸 y lo activamos. Si prefieres otro plan, escribe *planes*.`,
+              `👋 Conseguiu pagar seu plano *${p.plan ?? ''}* (${dinero(p.monto, p.moneda ?? 'BOB', 'pt')})?\n\nEnvie aqui a *foto do comprovante* 📸 e ativamos. Se preferir outro plano, escreva *planos*.`),
             message_type: 'outgoing', private: false,
           });
         }
@@ -130,7 +140,9 @@ export async function revisarPedidos() {
       await post(`/conversations/${p.conv}/labels`, { labels: (actuales?.payload ?? []).filter((x) => !DE_PAGO.includes(String(x).toLowerCase())) });
       await post(`/conversations/${p.conv}/assignments`, { assignee_id: null }).catch(() => {});
       await post(`/conversations/${p.conv}/messages`, {
-        content: `⏰ Tu pedido del plan *${p.plan ?? ''}* venció sin pago.\n\nSi ya pagaste, envía aquí la foto del comprobante. Para ver los planes otra vez, escribe *planes*.`,
+        content: t(idioma,
+          `⏰ Tu pedido del plan *${p.plan ?? ''}* venció sin pago.\n\nSi ya pagaste, envía aquí la foto del comprobante. Para ver los planes otra vez, escribe *planes*.`,
+          `⏰ Seu pedido do plano *${p.plan ?? ''}* venceu sem pagamento.\n\nSe já pagou, envie aqui a foto do comprovante. Para ver os planos de novo, escreva *planos*.`),
         message_type: 'outgoing', private: false,
       });
       await post(`/conversations/${p.conv}/messages`, { content: '🤖 Pedido de pago liberado: pasaron las horas sin comprobante. El chat volvió al bot.', message_type: 'outgoing', private: true });

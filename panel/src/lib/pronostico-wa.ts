@@ -216,9 +216,10 @@ function secreto() {
   return s;
 }
 
-export type ParamsImagen = { lat: string; lon: string; lugar: string; general: '0' | '1'; hora: string };
+export type ParamsImagen = { lat: string; lon: string; lugar: string; general: '0' | '1'; hora: string; idioma?: 'es' | 'pt' };
 
-const textoFirma = (p: ParamsImagen) => [p.lat, p.lon, p.lugar, p.general, p.hora].join('|');
+// El idioma entra en la firma solo si es portugués: las direcciones de antes (español) siguen valiendo
+const textoFirma = (p: ParamsImagen) => [p.lat, p.lon, p.lugar, p.general, p.hora, ...(p.idioma === 'pt' ? ['pt'] : [])].join('|');
 export const firmarImagen = (p: ParamsImagen) => createHmac('sha256', secreto()).update(`wa-img:${textoFirma(p)}`).digest('base64url').slice(0, 16);
 
 export function firmaImagenValida(p: ParamsImagen, s: string | null) {
@@ -229,8 +230,9 @@ export function firmaImagenValida(p: ParamsImagen, s: string | null) {
 }
 
 /** Ruta de la imagen del pronóstico (la hora en la URL hace que WhatsApp no reutilice una vieja) */
-export function paramsImagen(lat: number, lon: number, lugar: string, general: boolean): ParamsImagen {
+export function paramsImagen(lat: number, lon: number, lugar: string, general: boolean, idioma: 'es' | 'pt' = 'es'): ParamsImagen {
   return {
+    ...(idioma === 'pt' ? { idioma } : {}),
     lat: lat.toFixed(4), lon: lon.toFixed(4), lugar: lugar.slice(0, 40), general: general ? '1' : '0',
     hora: String(Math.floor(Date.now() / 3_600_000)),
   };

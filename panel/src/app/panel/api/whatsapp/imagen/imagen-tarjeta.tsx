@@ -117,17 +117,31 @@ function Td({ ancho, children, izquierda = false }: { ancho: number; children: R
   );
 }
 
+// Portugués (Brasil): días, partes del día y rótulos
+const CORTO_PT: Record<string, string> = { Dom: 'Dom', Lun: 'Seg', Mar: 'Ter', Mié: 'Qua', Jue: 'Qui', Vie: 'Sex', Sáb: 'Sáb' };
+const parcialPt = (x: string) => x.replace('Esta noche', 'Esta noite').replace('Hoy', 'Hoje').replace(' y ', ' e ')
+  .replace('mañana', 'manhã').replace('noche', 'noite');
+const TXT = {
+  es: { general: 'Santa Cruz (general) · envía tu ubicación', actualizado: 'Actualizado', ahora: 'Ahora', viento: 'Viento', prob: 'Prob. lluvia', hoyLluvia: 'Lluvia hoy',
+    dia: 'Día', temp: 'Temp. Mín / Máx', lluvia: 'Lluvia', probCorta: 'Prob.', vientoCol: 'Viento', hoy: 'Hoy', lema: 'Tecnología IAgro, al servicio del agricultor', confiable: 'Pronóstico confiable para tu campo' },
+  pt: { general: 'Envie sua localização', actualizado: 'Atualizado', ahora: 'Agora', viento: 'Vento', prob: 'Prob. chuva', hoyLluvia: 'Chuva hoje',
+    dia: 'Dia', temp: 'Temp. Mín / Máx', lluvia: 'Chuva', probCorta: 'Prob.', vientoCol: 'Vento', hoy: 'Hoje', lema: 'Tecnologia IAgro, a serviço do produtor', confiable: 'Previsão confiável para sua lavoura' },
+};
+
 const mmTxt = (v: number) => (v <= 0 ? '-' : v >= 1 ? `${Math.round(v)} mm` : `${v.toFixed(1)} mm`);
 
-export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico = null }: {
-  dias: DiaPronostico[]; ahora: Ahora | null; lugar: string; general: boolean; lat: number; lon: number; mosaico?: Mosaico[] | null;
+export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico = null, idioma = 'es' }: {
+  dias: DiaPronostico[]; ahora: Ahora | null; lugar: string; general: boolean; lat: number; lon: number; mosaico?: Mosaico[] | null; idioma?: 'es' | 'pt';
 }) {
+  const tx = TXT[idioma];
+  const pt = idioma === 'pt';
   const semana = dias.slice(0, 7);
   const alto = Math.floor((CUERPO_ALTO - 36 - 50) / 7);
   const actualizado = new Date().toLocaleString('es-BO', {
     timeZone: 'America/La_Paz', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  const condicion = ahora?.condicion ? ahora.condicion.charAt(0).toUpperCase() + ahora.condicion.slice(1) : '';
+  // La condición del cielo viene en español de la API: en portugués va "Agora"
+  const condicion = ahora?.condicion && !pt ? ahora.condicion.charAt(0).toUpperCase() + ahora.condicion.slice(1) : '';
   const hoy = dias[0];
 
   return (
@@ -148,7 +162,7 @@ export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico =
         <div style={{ display: 'flex', flexDirection: 'column', marginLeft: 12, flex: 1 }}>
           <div style={{ display: 'flex', fontSize: 28, fontWeight: 700, color: '#ffffff' }}>{lugar}</div>
           <div style={{ display: 'flex', fontSize: 18, color: 'rgba(255,255,255,0.82)' }}>
-            {general ? 'Santa Cruz (general) · envía tu ubicación' : `${lat.toFixed(4)}, ${lon.toFixed(4)}`}
+            {general ? tx.general : `${lat.toFixed(4)}, ${lon.toFixed(4)}`}
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', padding: '10px 20px', borderRadius: 30, border: '2px solid rgba(255,255,255,0.55)', background: 'rgba(0,0,0,0.12)' }}>
@@ -156,7 +170,7 @@ export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico =
             <path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3" stroke="#ffffff" strokeWidth="2.4" fill="none" strokeLinecap="round" />
             <path d="M18 2v5h-5M6 22v-5h5" stroke="#ffffff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <div style={{ display: 'flex', fontSize: 20, fontWeight: 600, color: '#ffffff' }}>Actualizado: {actualizado}</div>
+          <div style={{ display: 'flex', fontSize: 20, fontWeight: 600, color: '#ffffff' }}>{tx.actualizado}: {actualizado}</div>
         </div>
       </div>
 
@@ -174,13 +188,13 @@ export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico =
                 <Icono tipo={tipoAhora(ahora)} t={58} />
                 <div style={{ display: 'flex', fontSize: 52, fontWeight: 700, color: '#ffffff', marginLeft: 8 }}>{ahora.temp ?? '–'}°C</div>
               </div>
-              <div style={{ display: 'flex', fontSize: 17, color: 'rgba(255,255,255,0.9)', marginTop: 4 }}>{condicion || 'Ahora'}</div>
+              <div style={{ display: 'flex', fontSize: 17, color: 'rgba(255,255,255,0.9)', marginTop: 4 }}>{condicion || tx.ahora}</div>
             </div>
             <div style={{ display: 'flex', width: 2, height: 92, background: 'rgba(255,255,255,0.3)', margin: '0 16px' }} />
             <div style={{ display: 'flex', flexDirection: 'column', fontSize: 18, color: '#ffffff' }}>
-              <div style={{ display: 'flex', marginBottom: 6 }}>Viento: {ahora.viento ?? '–'} km/h</div>
-              <div style={{ display: 'flex', marginBottom: 6 }}>Prob. lluvia: {ahora.prob ?? '–'}%</div>
-              <div style={{ display: 'flex' }}>Lluvia hoy: {mmTxt(hoy?.mm ?? 0) === '-' ? '0 mm' : mmTxt(hoy.mm)}</div>
+              <div style={{ display: 'flex', marginBottom: 6 }}>{tx.viento}: {ahora.viento ?? '–'} km/h</div>
+              <div style={{ display: 'flex', marginBottom: 6 }}>{tx.prob}: {ahora.prob ?? '–'}%</div>
+              <div style={{ display: 'flex' }}>{tx.hoyLluvia}: {mmTxt(hoy?.mm ?? 0) === '-' ? '0 mm' : mmTxt(hoy.mm)}</div>
             </div>
           </div>
         )}
@@ -194,16 +208,16 @@ export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico =
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26, borderRadius: 7, background: 'rgba(255,255,255,0.22)', marginRight: 10 }}>
                 <svg width="16" height="16" viewBox="0 0 40 40"><path d="M33 5C18 5 7 13 7 26c0 3 1 6 2 8 2-9 9-16 18-19-7 5-12 11-14 20 13 2 22-8 22-22 0-3-1-6-2-8z" fill="#ffffff" /></svg>
               </div>
-              Día
+              {tx.dia}
             </Th>
-            <Th ancho={ANCHOS.temp}>Temp. Mín / Máx</Th>
-            <Th ancho={ANCHOS.lluvia}>Lluvia</Th>
-            <Th ancho={ANCHOS.prob}>Prob.</Th>
-            <Th ancho={ANCHOS.viento}>Viento</Th>
+            <Th ancho={ANCHOS.temp}>{tx.temp}</Th>
+            <Th ancho={ANCHOS.lluvia}>{tx.lluvia}</Th>
+            <Th ancho={ANCHOS.prob}>{tx.probCorta}</Th>
+            <Th ancho={ANCHOS.viento}>{tx.vientoCol}</Th>
           </div>
           {semana.map((d, i) => (
             <div key={d.fecha} style={{ display: 'flex', height: alto, background: i % 2 ? '#f2f6f3' : '#ffffff', borderTop: i ? '1px solid #e3e9e5' : 'none' }}>
-              <Td ancho={ANCHOS.dia} izquierda>{d.parcial ?? (i === 0 ? `Hoy ${d.ddmm}` : `${d.corto} ${d.ddmm}`)}</Td>
+              <Td ancho={ANCHOS.dia} izquierda>{d.parcial ? (pt ? parcialPt(d.parcial) : d.parcial) : i === 0 ? `${tx.hoy} ${d.ddmm}` : `${pt ? CORTO_PT[d.corto] ?? d.corto : d.corto} ${d.ddmm}`}</Td>
               <Td ancho={ANCHOS.temp}>
                 <Icono tipo={tipoDia(d)} t={34} />
                 <span style={{ marginLeft: 10, color: (d.max ?? 0) >= 38 ? '#c0392b' : TEXTO }}>{d.min ?? '–'}° / {d.max ?? '–'}°</span>
@@ -229,7 +243,7 @@ export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico =
             ))}
             <path d="M20 12 C17 8 18 3 20 0 C22 3 23 8 20 12Z" fill="#f2c94c" />
           </svg>
-          <div style={{ display: 'flex', fontSize: 24, fontStyle: 'italic', fontWeight: 500, color: '#ffffff', marginLeft: 14 }}>Tecnología IAgro, al servicio del agricultor</div>
+          <div style={{ display: 'flex', fontSize: 24, fontStyle: 'italic', fontWeight: 500, color: '#ffffff', marginLeft: 14 }}>{tx.lema}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <svg width="34" height="30" viewBox="0 0 34 30" style={{ marginRight: 12 }}>
@@ -237,7 +251,7 @@ export function ImagenTarjeta({ dias, ahora, lugar, general, lat, lon, mosaico =
             <rect x="13" y="10" width="7" height="20" rx="1.5" fill="#ffffff" />
             <rect x="24" y="2" width="7" height="28" rx="1.5" fill="#ffffff" />
           </svg>
-          <div style={{ display: 'flex', fontSize: 21, fontWeight: 600, color: '#ffffff' }}>Pronóstico confiable para tu campo</div>
+          <div style={{ display: 'flex', fontSize: 21, fontWeight: 600, color: '#ffffff' }}>{tx.confiable}</div>
         </div>
       </div>
     </div>

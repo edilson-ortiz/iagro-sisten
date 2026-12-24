@@ -38,6 +38,7 @@ const LIMITES: Record<string, [number, number]> = {
   notif_helada_c: [-15, 15],
   notif_viento_kmh: [10, 200],
   notif_max_por_dia: [1, 5],
+  ia_limite_diario: [0, 500],
 };
 
 // Largo máximo de textos que tienen límite (WhatsApp y Chrome)
@@ -99,6 +100,7 @@ export async function guardarConfig(cambios: Record<string, string | boolean>): 
         if (clave === 'recordatorio_plantilla' && t.trim() && !/^[a-z0-9_]{1,512}$/.test(t.trim())) return { ok: false, error: 'El nombre de la plantilla va en minúsculas, sin espacios (ej. recordatorio_plan), como aparece en Meta.' };
         if (clave === 'app_play_url' && t.trim() && !/^https:\/\/play\.google\.com\/\S+$/.test(t.trim())) return { ok: false, error: 'El enlace de Play Store empieza con https://play.google.com/' };
         if (clave === 'app_paquete_android' && t.trim() && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(t.trim())) return { ok: false, error: 'El paquete va como com.empresa.app (lo ves en el enlace de Play Store, después de id=).' };
+        if (clave === 'ia_modelo' && !/^[\w./:-]{3,80}$/.test(t.trim())) return { ok: false, error: 'El modelo va como openai/gpt-oss-120b (tal cual aparece en Groq).' };
         if (clave === 'whatsapp_numero' && !/^\d{10,15}$/.test(t.trim())) return { ok: false, error: 'El número de WhatsApp va con código de país y sin +, ej. 59176762207.' };
         valor = t.trim();
       }
@@ -136,6 +138,7 @@ const esquemaPlan = z.object({
   tokens_mes: z.preprocess((v) => (v === '' || v == null ? null : v), z.coerce.number().int().min(0, 'Tokens: mínimo 0').max(100000).nullable()),
   destacado: z.boolean().default(false),
   subtitulo: z.string().trim().max(60).default(''),
+  pais: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Elige el país del plan').default('BO'),
 });
 
 export async function guardarPlan(entrada: z.input<typeof esquemaPlan>): Promise<Resultado> {
@@ -147,14 +150,14 @@ export async function guardarPlan(entrada: z.input<typeof esquemaPlan>): Promise
     if (p.id) {
       await query(sql`UPDATE bot_clima.planes SET nombre = ${p.nombre}, descripcion = ${p.descripcion || null}, dias = ${p.dias},
                       monto = ${p.monto}, moneda = ${p.moneda}, activo = ${p.activo}, orden = ${p.orden},
-                      tokens_mes = ${p.tokens_mes}, destacado = ${p.destacado}, subtitulo = ${p.subtitulo || null} WHERE id = ${p.id}`);
+                      tokens_mes = ${p.tokens_mes}, destacado = ${p.destacado}, subtitulo = ${p.subtitulo || null}, pais = ${p.pais} WHERE id = ${p.id}`);
     } else {
-      await query(sql`INSERT INTO bot_clima.planes (nombre, descripcion, dias, monto, moneda, activo, orden, tokens_mes, destacado, subtitulo)
+      await query(sql`INSERT INTO bot_clima.planes (nombre, descripcion, dias, monto, moneda, activo, orden, tokens_mes, destacado, subtitulo, pais)
                       VALUES (${p.nombre}, ${p.descripcion || null}, ${p.dias}, ${p.monto}, ${p.moneda}, ${p.activo}, ${p.orden}, ${p.tokens_mes},
-                              ${p.destacado}, ${p.subtitulo || null})`);
+                              ${p.destacado}, ${p.subtitulo || null}, ${p.pais})`);
     }
-    // Un solo plan "Recomendado"
-    if (p.destacado) await query(sql`UPDATE bot_clima.planes SET destacado = false WHERE destacado AND nombre <> ${p.nombre}`);
+    // Un solo plan "Recomendado" por país
+    if (p.destacado) await query(sql`UPDATE bot_clima.planes SET destacado = false WHERE destacado AND pais = ${p.pais} AND nombre <> ${p.nombre}`);
     await registrarLog('info', 'panel:planes', p.id ? 'Plan editado' : 'Plan creado', { ...p, admin: sesion.usuario });
     revalidatePath('/panel/configuracion');
     revalidatePath('/panel/usuarios');
@@ -171,4 +174,24 @@ export async function quitarQrPlan(id: number): Promise<Resultado> {
   await registrarLog('info', 'panel:planes', 'QR de pago quitado', { id, admin: sesion.usuario });
   revalidatePath('/panel/configuracion');
   return { ok: true, mensaje: 'QR quitado.' };
+}
+
+/** Guarda la clave de Groq después de probarla (lista de modelos). Vacía = se borra y se usa la del servidor. */
+export async function guardarClaveGroq(clave: string): Promise<Resultado> {
+  const sesion = await requerirSesion();
+  const k = clave.trim();
+  if (k && !/^gsk_[A-Za-z0-9]{20,}$/.test(k)) return { ok: false, error: 'La clave de Groq empieza con gsk_ (cópiala completa de console.groq.com → API Keys).' };
+  if (k) {
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(15_000) });
+      if (r.status === 401) return { ok: false, error: 'Groq dice que la clave no es válida.' };
+      if (!r.ok) return { ok: false, error: `Groq respondió ${r.status}. Intenta de nuevo en un momento.` };
+    } catch (err) {
+      return { ok: false, error: `No se pudo probar la clave: ${(err as Error).message}` };
+    }
+  }
+  await query(sql`UPDATE bot_clima.configuracion SET valor = ${JSON.stringify(k)}::jsonb, updated_by = ${sesion.adminId} WHERE clave = 'groq_api_key'`);
+  await registrarLog('info', 'panel:config', k ? 'Clave de Groq guardada' : 'Clave de Groq borrada', { admin: sesion.usuario });
+  revalidatePath('/panel/configuracion');
+  return { ok: true, mensaje: k ? 'Clave de Groq probada y guardada.' : 'Clave borrada: se usa la del servidor (si hay).' };
 }

@@ -4,7 +4,7 @@ import { imagenWa } from '@/lib/imagen-wa';
 
 /**
  * Pronóstico para el bot de WhatsApp (flujo n8n "IAGRO · Bot WhatsApp").
- *   GET /panel/api/whatsapp/pronostico?lat=&lon=&lugar=&general=0|1   (header x-token: wa_api_token)
+ *   GET /panel/api/whatsapp/pronostico?lat=&lon=&lugar=&general=0|1&idioma=es|pt   (header x-token: wa_api_token)
  * Devuelve los días resumidos y la ruta de la imagen (firmada) para el encabezado del mensaje.
  */
 export const dynamic = 'force-dynamic';
@@ -21,9 +21,10 @@ export async function GET(req: Request) {
   }
   const lugar = (q.get('lugar') ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Tu ubicación';
   const general = q.get('general') === '1';
+  const idioma = q.get('idioma') === 'pt' ? 'pt' : 'es';
   try {
     const { dias, fuentes } = await pronosticoWa(lat, lon);
-    const p = paramsImagen(lat, lon, lugar, general);
+    const p = paramsImagen(lat, lon, lugar, general, idioma);
     // La imagen se empieza a generar ya: cuando Meta la descargue (segundos después) estará lista
     imagenWa(p).catch((e) => console.error('[whatsapp] imagen anticipada', (e as Error).message));
     return NextResponse.json({ dias, fuentes, imagen: rutaImagen(p) });

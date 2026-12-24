@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTheme } from 'next-themes';
 import {
   BellRingIcon, CloudRainIcon, CoinsIcon, SendIcon, HomeIcon, LogOutIcon, MegaphoneIcon, MenuIcon, MoonIcon, SettingsIcon, SunIcon,
-  UsersIcon, MonitorIcon, MapIcon, SmartphoneIcon,
+  UsersIcon, MonitorIcon, MapIcon, SmartphoneIcon, BrainCircuitIcon, GlobeIcon,
 } from 'lucide-react';
 import { Dialog, DialogTitle, SheetContent } from '@/components/ui/dialog';
 import {
@@ -26,6 +26,8 @@ const NAV = [
   { href: '/panel/difusiones', label: 'Difusiones', icon: MegaphoneIcon, oculto: !MODULOS.difusiones },
   { href: '/panel/alertas', label: 'Alertas de lluvia', icon: CloudRainIcon },
   { href: '/panel/campanas', label: 'Difusiones', icon: SendIcon },
+  { href: '/panel/ia', label: 'Conversaciones IA', icon: BrainCircuitIcon },
+  { href: '/panel/paises', label: 'Países', icon: GlobeIcon },
   { href: '/panel/consumo', label: 'Consumo', icon: CoinsIcon },
   { href: '/panel/configuracion', label: 'Configuración', icon: SettingsIcon },
 ].filter((n) => !n.oculto);

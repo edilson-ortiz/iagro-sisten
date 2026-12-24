@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, NativeSelect } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { guardarPlan, quitarQrPlan } from '@/app/panel/(app)/configuracion/actions';
 import type { PlanFila } from '@/lib/datos-config';
@@ -14,9 +14,23 @@ import { fmtMonto } from '@/lib/utils';
 
 type Form = {
   id?: number; nombre: string; descripcion: string; dias: string; monto: string; moneda: string; activo: boolean; orden: string; tokens_mes: string;
-  destacado: boolean; subtitulo: string; tiene_qr?: boolean; version?: string;
+  destacado: boolean; subtitulo: string; pais: string; tiene_qr?: boolean; version?: string;
 };
-const vacio: Form = { nombre: '', descripcion: '', dias: '30', monto: '0', moneda: 'BOB', activo: true, orden: '0', tokens_mes: '', destacado: false, subtitulo: '' };
+export type PaisOpcion = { codigo: string; nombre: string; bandera: string; moneda: string };
+const vacio: Form = { nombre: '', descripcion: '', dias: '30', monto: '0', moneda: 'BOB', activo: true, orden: '0', tokens_mes: '', destacado: false, subtitulo: '', pais: 'BO' };
+
+/** Igual que bot_clima.fmt_precio: así se ve el precio en el botón de WhatsApp */
+function precioBoton(monto: string, moneda: string) {
+  const n = Number(monto) || 0;
+  const txt = (Number.isInteger(n) ? String(n) : n.toFixed(2));
+  switch (moneda) {
+    case 'BOB': return `${txt} Bs`;
+    case 'BRL': return `R$ ${txt.replace('.', ',')}`;
+    case 'ARS': return `$ ${txt}`;
+    case 'USD': return `US$ ${txt}`;
+    default: return `${txt} ${moneda}`;
+  }
+}
 
 const urlQr = (id: number, version?: string) => `/panel/api/whatsapp/qr/${id}?v=${version ?? ''}`;
 
@@ -47,10 +61,15 @@ async function achicar(archivo: File): Promise<Blob> {
   }
 }
 
-export function Planes({ planes }: { planes: PlanFila[] }) {
+export function Planes({ planes, paises = [] }: { planes: PlanFila[]; paises?: PaisOpcion[] }) {
   const [form, setForm] = useState<Form | null>(null);
   const [pendiente, iniciar] = useTransition();
   const archivoQr = useRef<HTMLInputElement>(null);
+  const varios = paises.length > 1;
+  const grupos = varios
+    ? paises.map((pais) => ({ pais, lista: planes.filter((p) => p.pais === pais.codigo) }))
+        .filter((g) => g.lista.length > 0 || g.pais.codigo === 'BO' || paises.length <= 4)
+    : [{ pais: paises[0], lista: planes }];
 
   function subirQr(archivo: File | undefined) {
     if (!form?.id || !archivo) return;
@@ -94,8 +113,15 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
 
   return (
     <div className="grid gap-3">
+      {grupos.map(({ pais, lista }) => (
+      <div key={pais?.codigo ?? 'x'} className="grid gap-2">
+      {varios && pais && (
+        <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+          <span aria-hidden>{pais.bandera}</span> {pais.nombre} <span className="font-normal text-muted-foreground">· {pais.moneda}</span>
+        </p>
+      )}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {planes.map((p) => (
+        {lista.map((p) => (
           <div key={p.id} className="flex flex-col gap-2 rounded-xl border p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -120,19 +146,21 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
             <Button variant="outline" size="sm" className="mt-auto self-start" onClick={() => setForm({
               id: p.id, nombre: p.nombre, descripcion: p.descripcion ?? '', dias: String(p.dias), monto: String(p.monto),
               moneda: p.moneda, activo: p.activo, orden: String(p.orden), tokens_mes: p.tokens_mes != null ? String(p.tokens_mes) : '',
-              destacado: p.destacado, subtitulo: p.subtitulo ?? '', tiene_qr: p.tiene_qr, version: p.version,
+              destacado: p.destacado, subtitulo: p.subtitulo ?? '', pais: p.pais, tiene_qr: p.tiene_qr, version: p.version,
             })}>
               <PencilIcon /> Editar
             </Button>
           </div>
         ))}
         <button
-          onClick={() => setForm({ ...vacio, orden: String(planes.length + 1) })}
+          onClick={() => setForm({ ...vacio, pais: pais?.codigo ?? 'BO', moneda: pais?.moneda ?? 'BOB', orden: String(lista.length + 1) })}
           className="flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          <PlusIcon className="size-5" /> Nuevo plan
+          <PlusIcon className="size-5" /> Nuevo plan{varios && pais ? ` (${pais.nombre})` : ''}
         </button>
       </div>
+      </div>
+      ))}
       {planes.some((p) => p.monto === 0 && p.activo) && (
         <p className="text-sm text-estado-aviso">⚠️ Hay planes con monto 0. Edítalos para poner el precio real.</p>
       )}
@@ -142,6 +170,18 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
           <DialogHeader><DialogTitle>{form?.id ? 'Editar plan' : 'Nuevo plan'}</DialogTitle></DialogHeader>
           {form && (
             <div className="grid gap-4">
+              {paises.length > 1 && (
+                <div className="grid gap-2">
+                  <Label htmlFor="p-pais">País</Label>
+                  <NativeSelect id="p-pais" value={form.pais} onChange={(e) => {
+                    const ps = paises.find((x) => x.codigo === e.target.value);
+                    setForm({ ...form, pais: e.target.value, moneda: ps?.moneda ?? form.moneda });
+                  }}>
+                    {paises.map((ps) => <option key={ps.codigo} value={ps.codigo}>{ps.bandera} {ps.nombre}</option>)}
+                  </NativeSelect>
+                  <p className="text-xs text-muted-foreground">El bot solo ofrece este plan (y su QR) a los clientes de ese país.</p>
+                </div>
+              )}
               <div className="grid gap-2">
                 <Label htmlFor="p-nombre">Nombre</Label>
                 <Input id="p-nombre" value={form.nombre} placeholder="Ej: Mensual, Trimestral" onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
@@ -149,7 +189,7 @@ export function Planes({ planes }: { planes: PlanFila[] }) {
               <div className="grid gap-2">
                 <Label htmlFor="p-sub">Subtítulo en la imagen de planes (opcional)</Label>
                 <Input id="p-sub" maxLength={60} value={form.subtitulo} placeholder="Ej: Toda tu campaña" onChange={(e) => setForm({ ...form, subtitulo: e.target.value })} />
-                <p className="text-xs text-muted-foreground">Botón en WhatsApp: «{`${form.nombre || 'Nombre'} · ${form.monto || 0} Bs`.slice(0, 20)}» (máx. 20 caracteres: usa un nombre corto).</p>
+                <p className="text-xs text-muted-foreground">Botón en WhatsApp: «{`${form.nombre || 'Nombre'} · ${precioBoton(form.monto, form.moneda)}`.slice(0, 20)}» (máx. 20 caracteres: usa un nombre corto).</p>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="p-desc">Descripción (opcional)</Label>
