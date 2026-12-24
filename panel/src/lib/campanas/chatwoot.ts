@@ -13,12 +13,17 @@ export type Plantilla = {
   cuerpo: string;
   pie: string | null;
   botones: string[];
+  tiposBotones: string[];
+  /** Encabezado con imagen: hay que mandar una imagen en cada envío */
+  imagen: boolean;
+  /** Imagen de ejemplo que guardó Meta (sirve para la vista previa) */
+  imagenEjemplo: string | null;
   variables: string[];          // en orden: ["1","2"] o nombres si es NAMED
   soportada: boolean;
   motivo?: string;              // por qué no se puede usar desde el panel
 };
 
-type Componente = { type: string; format?: string; text?: string; buttons?: { type: string; text: string; url?: string }[] };
+type Componente = { type: string; format?: string; text?: string; example?: { header_handle?: string[] }; buttons?: { type: string; text: string; url?: string }[] };
 type InboxCw = {
   id: number; name: string; channel_type: string;
   message_templates?: { name: string; language: string; category: string; status: string; components?: Componente[] }[];
@@ -39,17 +44,24 @@ export async function plantillasWhatsApp(c: Conf): Promise<Plantilla[]> {
       const botones = comp('BUTTONS')?.buttons ?? [];
       let motivo: string | undefined;
       if (t.status !== 'APPROVED') motivo = `Estado en Meta: ${t.status}`;
-      else if (cab && cab.format && cab.format !== 'TEXT') motivo = `Encabezado con ${cab.format.toLowerCase()} (aún no soportado)`;
+      else if (cab && cab.format && cab.format !== 'TEXT' && cab.format !== 'IMAGE') motivo = `Encabezado con ${cab.format.toLowerCase()} (aún no soportado)`;
       else if (cab?.text && variablesDe(cab.text).length) motivo = 'Encabezado con variables (aún no soportado)';
       else if (botones.some((b) => b.url?.includes('{{'))) motivo = 'Botón con URL variable (aún no soportado)';
       return {
         inboxId: i.id, inbox: i.name, nombre: t.name, idioma: t.language, categoria: t.category, estado: t.status,
         cabecera: cab?.format === 'TEXT' || (!cab?.format && cab?.text) ? cab?.text ?? null : null,
-        cuerpo, pie: comp('FOOTER')?.text ?? null, botones: botones.map((b) => b.text),
+        cuerpo, pie: comp('FOOTER')?.text ?? null, botones: botones.map((b) => b.text), tiposBotones: botones.map((b) => b.type),
+        imagen: cab?.format === 'IMAGE', imagenEjemplo: cab?.format === 'IMAGE' ? cab.example?.header_handle?.[0] ?? null : null,
         variables: variablesDe(cuerpo), soportada: !motivo, motivo,
       };
     }))
     .sort((a, b) => Number(b.soportada) - Number(a.soportada) || a.nombre.localeCompare(b.nombre));
+}
+
+/** IDs de los inbox de WhatsApp (aunque todavía no tengan plantillas) */
+export async function inboxesWhatsApp(c: Conf): Promise<number[]> {
+  const r = await cw<{ payload: InboxCw[] }>(c, '/inboxes');
+  return r.payload.filter((i) => i.channel_type === 'Channel::Whatsapp').map((i) => i.id);
 }
 
 /** Pide a Chatwoot que vuelva a traer las plantillas desde Meta */
@@ -103,12 +115,14 @@ export async function prepararConversacion(c: Conf, inboxId: number, tel: string
 
 export async function enviarPlantilla(
   c: Conf, conversacionId: number,
-  p: { nombre: string; idioma: string; categoria: string | null; parametros: Record<string, string>; contenido: string },
+  p: { nombre: string; idioma: string; categoria: string | null; parametros: Record<string, string>; contenido: string; imagen?: string | null },
 ) {
+  // Con imagen se usa el formato nuevo de Chatwoot (body + header); sin imagen, el de siempre
+  const procesados = p.imagen ? { body: p.parametros, header: { media_url: p.imagen, media_type: 'image' } } : p.parametros;
   const r = await cw<{ id: number }>(c, `/conversations/${conversacionId}/messages`, {
     cuerpo: {
       content: p.contenido, message_type: 'outgoing', private: false,
-      template_params: { name: p.nombre, category: p.categoria || 'UTILITY', language: p.idioma, processed_params: p.parametros },
+      template_params: { name: p.nombre, category: p.categoria || 'UTILITY', language: p.idioma, processed_params: procesados },
     },
   });
   return r.id;

@@ -95,6 +95,7 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [sel, setSel] = useState(() => (plantillasIniciales.find((p) => p.soportada) ? clave(plantillasIniciales.find((p) => p.soportada)!) : ''));
+  const [imagenUrl, setImagenUrl] = useState('');
   const [archivo, setArchivo] = useState<Archivo | null>(null);
   const [leyendo, setLeyendo] = useState(false);
   const [arrastrando, setArrastrando] = useState(false);
@@ -211,6 +212,7 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
         mapeo: { archivo: archivo?.nombre, telefono: colTel, nombre: colNombre || null, variables: mapeo },
         contactos: analisis.validos,
         programadaPara: envio === 'programar' ? new Date(fecha).toISOString() : null,
+        imagenUrl: plantilla.imagen ? imagenUrl.trim() || undefined : undefined,
       });
       if (!r.ok) { toast.error(r.error); return; }
       toast.success(r.mensaje);
@@ -273,6 +275,14 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
                 {variables.length ? <>Variables: {variables.map((v) => <code key={v} className="mr-1 rounded bg-muted px-1">{`{{${v}}}`}</code>)}</> : 'Sin variables.'}
                 {' '}Inbox: {plantilla.inbox}.
               </p>
+            )}
+            {plantilla?.imagen && (
+              <div className="grid gap-2">
+                <Label htmlFor="c-imagen">Imagen del encabezado</Label>
+                <Input id="c-imagen" value={imagenUrl} inputMode="url" placeholder="https://… (vacío = la imagen con la que se creó en el panel)"
+                  onChange={(e) => setImagenUrl(e.target.value)} />
+                <p className="text-xs text-muted-foreground">Si la plantilla se creó en Plantillas del panel, déjalo vacío. Si no, pega la dirección pública de un JPG o PNG.</p>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -423,7 +433,8 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
         </CardHeader>
         <CardContent>
           {plantilla
-            ? <VistaPrevia cabecera={plantilla.cabecera} cuerpo={plantilla.cuerpo} pie={plantilla.pie} botones={plantilla.botones} valores={ejemplo?.valores ?? {}} />
+            ? <VistaPrevia cabecera={plantilla.cabecera} cuerpo={plantilla.cuerpo} pie={plantilla.pie} botones={plantilla.botones} tipos={plantilla.tiposBotones}
+                imagen={plantilla.imagen ? (imagenUrl.trim() || plantilla.imagenEjemplo || '') : null} valores={ejemplo?.valores ?? {}} />
             : <p className="py-10 text-center text-sm text-muted-foreground">Elige una plantilla para verla.</p>}
         </CardContent>
       </Card>

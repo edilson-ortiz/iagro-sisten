@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CalendarClockIcon, CoinsIcon, FileTextIcon, SettingsIcon, TriangleAlertIcon, UsersIcon, XCircleIcon } from 'lucide-react';
+import { CalendarClockIcon, CoinsIcon, SendIcon, FileTextIcon, SettingsIcon, TriangleAlertIcon, UsersIcon, XCircleIcon } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
 import { consumoCiclo, consumoMensual, mesesConsumo, ultimaSincronizacion, type ConsumoFila } from '@/lib/datos-consumo';
 import { hoyLocal } from '@/lib/datos';
@@ -134,6 +134,9 @@ export default async function ConsumoPage({ searchParams }: { searchParams: Prom
             <t.icon className="size-4" /> {t.label}
           </Link>
         ))}
+        <Link href="/panel/consumo/meta" className="flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors hover:bg-accent">
+          <SendIcon className="size-4" /> Meta (WhatsApp)
+        </Link>
       </nav>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

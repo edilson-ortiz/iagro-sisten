@@ -51,7 +51,7 @@ async function activarProgramadas() {
 
 type Destinatario = {
   id: number; campana_id: number; telefono: string; nombre: string | null; parametros: Record<string, string>; intentos: number;
-  inbox_id: number; plantilla_nombre: string; plantilla_idioma: string; plantilla_categoria: string | null; plantilla_cuerpo: string;
+  inbox_id: number; plantilla_nombre: string; plantilla_idioma: string; plantilla_categoria: string | null; plantilla_cuerpo: string; plantilla_imagen_url: string | null;
 };
 
 async function enviarPendientes(conf: Conf) {
@@ -72,7 +72,7 @@ async function enviarPendientes(conf: Conf) {
                       ORDER BY k.programada_para, k.id, x.id
                       LIMIT 1 FOR UPDATE OF x SKIP LOCKED)
       RETURNING d.id, d.campana_id, d.telefono, d.nombre, d.parametros, d.intentos,
-                c.inbox_id, c.plantilla_nombre, c.plantilla_idioma, c.plantilla_categoria, c.plantilla_cuerpo`);
+                c.inbox_id, c.plantilla_nombre, c.plantilla_idioma, c.plantilla_categoria, c.plantilla_cuerpo, c.plantilla_imagen_url`);
     if (!d) break;
 
     // Pidió no recibir mensajes después de crearse la difusión: no se le envía
@@ -86,7 +86,7 @@ async function enviarPendientes(conf: Conf) {
       const { contactoId, conversacionId } = await prepararConversacion(conf, d.inbox_id, d.telefono, d.nombre);
       const mensajeId = await enviarPlantilla(conf, conversacionId, {
         nombre: d.plantilla_nombre, idioma: d.plantilla_idioma, categoria: d.plantilla_categoria,
-        parametros: d.parametros, contenido: renderizar(d.plantilla_cuerpo, d.parametros),
+        parametros: d.parametros, contenido: renderizar(d.plantilla_cuerpo, d.parametros), imagen: d.plantilla_imagen_url,
       });
       await query(sql`
         UPDATE bot_clima.campana_destinatarios

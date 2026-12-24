@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { requerirSesion } from '@/lib/auth';
 import { query, registrarLog, sql } from '@/lib/db';
 import { confChatwoot } from '@/lib/chatwoot';
-import { limpiarVariable, plantillasWhatsApp, sincronizarPlantillas, type Plantilla } from '@/lib/campanas/chatwoot';
+import { inboxesWhatsApp, limpiarVariable, plantillasWhatsApp, sincronizarPlantillas, type Plantilla } from '@/lib/campanas/chatwoot';
 import { normalizarTelefono } from '@/lib/campanas/telefono';
 import type { Resultado } from '@/app/panel/(app)/usuarios/actions';
 
@@ -29,7 +29,7 @@ export async function actualizarPlantillas(): Promise<{ plantillas: Plantilla[] 
   const conf = await confChatwoot();
   if ('error' in conf) return { error: conf.error };
   try {
-    const inboxes = [...new Set((await plantillasWhatsApp(conf)).map((p) => p.inboxId))];
+    const inboxes = await inboxesWhatsApp(conf);
     await sincronizarPlantillas(conf, inboxes.length ? inboxes : conf.inbox ? [conf.inbox] : []);
     await new Promise((r) => setTimeout(r, 2500)); // Chatwoot sincroniza en segundo plano
     await registrarLog('info', 'panel:difusiones', 'Plantillas sincronizadas desde Meta', { admin: sesion.usuario });
@@ -55,6 +55,7 @@ const esquema = z.object({
     valores: z.record(z.string(), z.string().max(2000)),
   })).min(1, 'No hay contactos para enviar.').max(MAX_CONTACTOS, `Máximo ${MAX_CONTACTOS.toLocaleString('es-BO')} contactos por difusión.`),
   programadaPara: z.string().datetime({ offset: true }).nullable(),
+  imagenUrl: z.string().trim().max(2000).optional(),
 });
 
 export async function crearCampana(entrada: z.input<typeof esquema>): Promise<Resultado & { id?: number }> {
@@ -75,6 +76,21 @@ export async function crearCampana(entrada: z.input<typeof esquema>): Promise<Re
   }
   if (!plantilla) return { ok: false, error: 'La plantilla ya no existe en Chatwoot. Actualiza las plantillas.' };
   if (!plantilla.soportada) return { ok: false, error: `Esta plantilla no se puede usar: ${plantilla.motivo}` };
+
+  // Plantilla con imagen: la que se cargó al crearla en el panel, o una dirección pública
+  let imagenUrl: string | null = null;
+  if (plantilla.imagen) {
+    if (e.imagenUrl) {
+      if (!/^https:\/\/\S+$/.test(e.imagenUrl)) return { ok: false, error: 'La dirección de la imagen tiene que empezar con https://' };
+      imagenUrl = e.imagenUrl;
+    } else {
+      const [g] = await query<{ sitio: string; hay: boolean }>(sql`
+        SELECT bot_clima.cfg_texto('sitio_url', 'https://iagro-360.com') AS sitio,
+               EXISTS (SELECT 1 FROM bot_clima.wa_plantilla_imagenes WHERE nombre = ${plantilla.nombre} AND idioma = ${plantilla.idioma}) AS hay`);
+      if (!g?.hay) return { ok: false, error: 'Esta plantilla lleva imagen: pega la dirección (https://…) de la imagen a enviar.' };
+      imagenUrl = `${g.sitio.replace(/\/+$/, '')}/panel/api/whatsapp/plantilla-imagen/${plantilla.nombre}/${plantilla.idioma}`;
+    }
+  }
 
   // Contactos: teléfono válido, sin repetidos y con todas las variables completas
   const vistos = new Set<string>();
@@ -101,10 +117,10 @@ export async function crearCampana(entrada: z.input<typeof esquema>): Promise<Re
   try {
     const [c] = await query<{ id: number }>(sql`
       INSERT INTO bot_clima.campanas (nombre, descripcion, inbox_id, plantilla_nombre, plantilla_idioma, plantilla_categoria,
-                                      plantilla_cuerpo, mapeo, programada_para, total, creada_por)
+                                      plantilla_cuerpo, mapeo, programada_para, total, creada_por, plantilla_imagen_url)
       VALUES (${e.nombre}, ${e.descripcion || null}, ${plantilla.inboxId}, ${plantilla.nombre}, ${plantilla.idioma},
               ${plantilla.categoria}, ${plantilla.cuerpo}, ${JSON.stringify(e.mapeo)}::jsonb,
-              GREATEST(${cuando.toISOString()}::timestamptz, now()), ${filas.length}, ${sesion.adminId})
+              GREATEST(${cuando.toISOString()}::timestamptz, now()), ${filas.length}, ${sesion.adminId}, ${imagenUrl})
       RETURNING id`);
     for (let i = 0; i < filas.length; i += 2000) {
       await query(sql`
