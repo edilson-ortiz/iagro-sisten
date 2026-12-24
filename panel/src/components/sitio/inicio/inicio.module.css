@@ -446,10 +446,68 @@
 }
 @keyframes llama { 0%, 85%, 100% { transform: scale(1); } 90% { transform: scale(1.12); } 95% { transform: scale(0.96); } }
 
+.ocultoLector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.btnClaro { background: #fff; color: var(--navy); border: 1px solid var(--linea); box-shadow: 0 4px 14px rgba(19, 33, 61, 0.08); }
+.btnClaro:disabled { opacity: 0.6; cursor: default; }
+
+/* ---------- Portada: red de nodos y campo ---------- */
+.redNodos { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.hero { padding-bottom: 190px; }
+.hero .contenedor { z-index: 2; }
+.lluviaFondo { z-index: 0; }
+.campo { position: absolute; left: 0; right: 0; bottom: 0; height: 160px; z-index: 1; pointer-events: none; }
+.surcos { position: absolute; inset: 0; width: 100%; height: 100%; }
+.filaPlantas { position: absolute; left: 0; right: 0; display: flex; justify-content: space-around; padding: 0 1%; }
+.planta { display: block; transform-origin: 50% 100%; animation: mece 4s ease-in-out infinite; }
+.planta svg { height: 100%; width: auto; display: block; }
+@keyframes mece { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+
+/* ---------- Cultivos ---------- */
+.cultivos { background: #fff; border-radius: 22px; box-shadow: 0 18px 50px rgba(19, 33, 61, 0.08); padding: 22px; }
+.cultivoTabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.cultivoTabs button {
+  flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--linea);
+  background: var(--papel); font: inherit; font-weight: 600; color: var(--navy); cursor: pointer; transition: all 0.2s;
+}
+.cultivoTabs button:hover { border-color: var(--hoja); }
+.cultivoTabs button.activo { background: var(--navy); color: #fff; border-color: var(--navy); }
+.cultivoCuerpo { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 28px; margin-top: 18px; align-items: center; }
+.cultivoEscena {
+  position: relative; border-radius: 18px; overflow: hidden; min-height: 340px; display: grid; place-items: end center;
+  background: linear-gradient(to top, #6b4f2a 0 14%, transparent 14%);
+}
+.cultivoCielo::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 13%; background: repeating-linear-gradient(90deg, #6b4a26 0 18px, #7a5630 18px 36px); }
+.cultivoCielo { position: absolute; inset: 0; z-index: 0; transition: background 0.8s; background: linear-gradient(180deg, #bfe6f5, #eef8e8 86%); }
+.cultivoCielo[data-etapa='2'] { background: linear-gradient(180deg, #9fd8ef, #f6f3d8 86%); }
+.cultivoCielo[data-etapa='3'] { background: linear-gradient(180deg, #a8d3e6, #f8ecc8 86%); }
+.cultivoCielo[data-etapa='4'], .cultivoCielo[data-etapa='5'] { background: linear-gradient(180deg, #cfe3ec, #f3dfb0 86%); }
+.cultivoPlanta { position: relative; z-index: 1; width: min(260px, 70%); height: auto; margin-bottom: 4%; }
+.cultivoPlanta * { transition: all 0.25s ease; }
+.cultivoPlanta { transform-origin: 50% 96%; animation: mece 5s ease-in-out infinite; }
+.cultivoDias { position: absolute; z-index: 2; top: 14px; left: 14px; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(6px); padding: 8px 14px; border-radius: 12px; font-size: 14px; color: var(--navy); }
+.cultivoDias b { font-size: 22px; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.cultivoEtapa { font-family: var(--font-display, sans-serif); font-size: 28px; margin: 8px 0 8px; animation: aparece 0.4s ease both; }
+.cultivoClima { color: var(--suave); font-size: 17px; line-height: 1.6; margin: 0 0 16px; min-height: 3.2em; }
+.cultivoAviso { display: flex; gap: 12px; align-items: center; background: #eef7e4; border-radius: 14px; padding: 12px 16px; }
+.cultivoAviso span { font-size: 22px; }
+.cultivoAviso small { display: block; font-size: 12px; font-weight: 700; color: #4d7c22; text-transform: uppercase; letter-spacing: 0.06em; }
+.cultivoAviso b { color: var(--navy); }
+.lineaEtapas { display: flex; gap: 4px; margin: 22px 0 6px; }
+.lineaEtapas button {
+  min-width: 0; min-height: 40px; border: 0; border-radius: 8px; background: #edf1ec; cursor: pointer; padding: 0 6px;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--suave); transition: background 0.2s, color 0.2s;
+}
+.lineaEtapas button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineaEtapas button.pasada { background: #d6eac0; color: #3f6a1c; }
+.lineaEtapas button.activo { background: var(--hoja); color: #fff; }
+.deslizador input { width: 100%; accent-color: var(--hoja); height: 32px; cursor: pointer; }
+
 /* ---------- Celular y tablet ---------- */
 @media (max-width: 960px) {
   .hero .contenedor, .dosColumnas, .red { grid-template-columns: 1fr; }
-  .hero { padding: 48px 0 64px; }
+  .hero { padding: 48px 0 170px; }
+  .cultivoCuerpo { grid-template-columns: 1fr; }
+  .cultivoEscena { min-height: 280px; }
   .pilares { grid-template-columns: 1fr 1fr; }
   .pilares > div:nth-child(3) { border-left: 0; }
   .pilares > div { border-top: 1px solid var(--linea); }
@@ -466,8 +524,9 @@
   .heroTarjeta { animation: none; }
   .tabs { display: flex; }
   .tabs button { flex: 1; padding: 9px 6px; }
+  .filaPlantas .planta:nth-child(even) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lluviaFondo, .flotante, .heroTarjeta, .punto::after { animation: none; }
+  .lluviaFondo, .flotante, .heroTarjeta, .punto::after, .planta, .cultivoPlanta { animation: none; }
 }

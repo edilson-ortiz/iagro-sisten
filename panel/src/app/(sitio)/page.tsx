@@ -3,6 +3,10 @@ import { Suspense } from 'react';
 import { AgenteDemo } from '@/components/sitio/inicio/agente-demo';
 import { BotonApp } from '@/components/sitio/inicio/boton-app';
 import { Pluviometros } from '@/components/sitio/inicio/pluviometros';
+import { RedNodos } from '@/components/sitio/inicio/red-nodos';
+import { Campo } from '@/components/sitio/inicio/campo';
+import { Cultivos } from '@/components/sitio/inicio/cultivos';
+import { CULTIVOS } from '@/lib/sitio-cultivos';
 import s from '@/components/sitio/inicio/inicio.module.css';
 import { confSitio, enlaceWa, planesSitio, pronosticoSantaCruz, redPluviometros, SITIO_POR_DEFECTO } from '@/lib/sitio-inicio';
 
@@ -83,6 +87,8 @@ export default async function Pagina() {
 
       {/* ---------- Portada ---------- */}
       <section className={s.hero}>
+        <RedNodos />
+        <Campo />
         <div className={s.lluviaFondo} aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.37) % 3}s`, animationDuration: `${1.2 + (i % 5) * 0.25}s` }} />)}</div>
         <div className={s.contenedor}>
           <div className={s.heroTexto}>
@@ -153,6 +159,18 @@ export default async function Pagina() {
           <Suspense fallback={<div className={s.semana}>{Array.from({ length: 7 }, (_, i) => <div key={i} className={`${s.diaTarjeta} ${s.cargando}`} />)}</div>}>
             <Semana whatsapp={c.whatsapp} />
           </Suspense>
+        </div>
+      </section>
+
+      {/* ---------- Cultivos ---------- */}
+      <section id="cultivos" className={s.seccion}>
+        <div className={s.contenedor}>
+          <header className={s.cabeza}>
+            <span className={s.etiqueta}>Para tu cultivo</span>
+            <h2>El clima que importa en cada etapa de tu cultivo</h2>
+            <p>Soya, maíz, trigo, girasol, caña o arroz: elige tu cultivo, mueve los días desde la siembra y mira qué vigilar del clima y de qué te avisa IAGRO.</p>
+          </header>
+          <Cultivos cultivos={CULTIVOS} whatsapp={c.whatsapp} />
         </div>
       </section>
 

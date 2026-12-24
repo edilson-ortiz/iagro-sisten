@@ -9,6 +9,8 @@ import { pluviometrosEjemplo, type RedPluviometros } from '@/lib/mock/pluviometr
  */
 
 export const SITIO_POR_DEFECTO = 'https://iagro-360.com';
+/** App IAGRO en Google Play */
+export const APP_PAQUETE = 'com.iagro360.app';
 
 export type PlanSitio = { id: number; nombre: string; dias: number; monto: number; destacado: boolean; por_mes: number | null };
 export type ConfSitio = { whatsapp: string; sitio: string; playStore: string; appPaquete: string; pruebaDias: number };
@@ -25,8 +27,8 @@ export async function confSitio(): Promise<ConfSitio> {
     whatsapp: (c?.numero ?? '59176783965').replace(/\D/g, ''),
     sitio: (c?.sitio || SITIO_POR_DEFECTO).replace(/\/+$/, ''),
     // Sin enlace configurado: la búsqueda de IAGRO en Play Store
-    playStore: c?.play?.trim() || (paquete ? `https://play.google.com/store/apps/details?id=${paquete}` : 'https://play.google.com/store/search?q=iagro&c=apps'),
-    appPaquete: paquete,
+    playStore: c?.play?.trim() || `https://play.google.com/store/apps/details?id=${paquete || APP_PAQUETE}`,
+    appPaquete: paquete || APP_PAQUETE,
     pruebaDias: Number(c?.prueba) || 7,
   };
 }

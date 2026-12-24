@@ -10,6 +10,7 @@ export function Cabecera() {
         <nav className="nav-links" aria-label="Secciones">
           <a href="/#pluviometros">Pluviómetros</a>
           <a href="/#pronostico">Pronóstico</a>
+          <a href="/#cultivos">Cultivos</a>
           <a href="/#app">App</a>
           <a href="/#planes">Planes</a>
           <a href="/radar">Radar</a>

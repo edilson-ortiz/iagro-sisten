@@ -12,6 +12,7 @@ export function Pie() {
             <h4>IAGRO</h4>
             <a href="/#pluviometros">Pluviómetros en tiempo real</a>
             <a href="/#pronostico">Pronóstico de lluvia Santa Cruz</a>
+            <a href="/#cultivos">Clima para soya, maíz, trigo y más</a>
             <a href="/#agente">Agente de WhatsApp</a>
             <a href="/#app">App IAGRO en Google Play</a>
             <a href="/#planes">Planes</a>
