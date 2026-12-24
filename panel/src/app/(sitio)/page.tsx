@@ -8,6 +8,7 @@ import { Campo } from '@/components/sitio/inicio/campo';
 import { Cultivos } from '@/components/sitio/inicio/cultivos';
 import { CULTIVOS } from '@/lib/sitio-cultivos';
 import { Contador, IaCircuito, type NodoIa } from '@/components/sitio/inicio/ia-circuito';
+import { TextoRotativo } from '@/components/sitio/inicio/texto-rotativo';
 import s from '@/components/sitio/inicio/inicio.module.css';
 import { confSitio, enlaceWa, planesSitio, pronosticoSantaCruz, redPluviometros, SITIO_POR_DEFECTO } from '@/lib/sitio-inicio';
 
@@ -18,7 +19,7 @@ import { confSitio, enlaceWa, planesSitio, pronosticoSantaCruz, redPluviometros,
  */
 export const dynamic = 'force-dynamic';
 
-const TITULO = 'IAGRO · Pronóstico de lluvia y pluviómetros en tiempo real en Santa Cruz, Bolivia';
+const TITULO = 'IAGRO · Inteligencia artificial para el agro: pronóstico de lluvia y pluviómetros en Santa Cruz';
 const DESCRIPCION = 'Inteligencia artificial para la agricultura: pronóstico de lluvia para tu lote, pluviómetros digitales en tiempo real, radar y alertas por WhatsApp para productores de Santa Cruz, Bolivia. App IAGRO en Google Play. Prueba gratis.';
 
 export const metadata: Metadata = {
@@ -86,16 +87,18 @@ export default async function Pagina() {
     <div className={s.inicio}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
-      {/* ---------- Portada ---------- */}
-      <section className={s.hero}>
+      {/* ---------- Portada: la IA de IAGRO ---------- */}
+      <section id="ia" className={s.hero}>
         <RedNodos />
         <Campo />
-        <div className={s.lluviaFondo} aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i * 0.37) % 3}s`, animationDuration: `${1.2 + (i % 5) * 0.25}s` }} />)}</div>
         <div className={s.contenedor}>
           <div className={s.heroTexto}>
-            <span className={s.chip}><i /> Inteligencia artificial + datos del campo · Santa Cruz, Bolivia</span>
-            <h1>El pronóstico de lluvia <em>de tu lote</em>, en tu WhatsApp</h1>
-            <p>Inteligencia artificial para la agricultura: pluviómetros digitales que miden cada milímetro, pronóstico para el punto exacto de tu campo y alertas antes de que llueva. Pregúntale al agente de IAGRO como a un amigo.</p>
+            <span className={s.chip}><i /> Inteligencia artificial para la agricultura · Santa Cruz, Bolivia</span>
+            <h1>
+              <span className={s.textoIa}>Inteligencia artificial</span> para tu campo:{' '}
+              <TextoRotativo frases={['el pronóstico de lluvia de tu lote', 'alertas antes de que llueva', 'un agente en tu WhatsApp', 'pluviómetros en tiempo real', 'consejos para tu cultivo']} />
+            </h1>
+            <p>IAGRO usa IA en todo: en el pronóstico para el punto exacto de tu lote, en el agente que te responde por WhatsApp, en las alertas y en la app. Con datos reales de nuestros pluviómetros en Santa Cruz.</p>
             <div className={s.acciones}>
               <a className={`${s.btn} ${s.btnWa}`} href={enlaceWa(c.whatsapp, 'Hola, quiero el pronóstico de mi lote')} target="_blank" rel="noopener">{wa()} Hablar con el agente</a>
               <BotonApp play={c.playStore} paquete={c.appPaquete} />
@@ -107,50 +110,30 @@ export default async function Pagina() {
             </ul>
           </div>
 
-          <div className={s.heroTarjeta} aria-label="Pluviómetro en vivo">
-            <div className={s.tarjetaCabeza}><span className={s.vivo}><i /> EN VIVO</span><span>{masLluvia?.nombre}</span></div>
-            <div className={s.medidor}>
-              <div className={s.tubo}><span style={{ height: `${Math.min(100, (masLluvia?.hoyMm ?? 0) * 3)}%` }} /></div>
-              <div>
-                <b className={s.medidorValor}>{(masLluvia?.hoyMm ?? 0).toLocaleString('es-BO')}<small> mm</small></b>
-                <span>lluvia de hoy</span>
-              </div>
+          <div className={s.heroIa}>
+            <div className={s.vivoFila}>
+            <a href="#pluviometros" className={s.vivoFlotante} aria-label={`Pluviómetro en vivo: ${masLluvia?.nombre}, ${masLluvia?.hoyMm ?? 0} milímetros hoy`}>
+              <span className={s.vivo}><i /> EN VIVO</span>
+              <b>💧 {(masLluvia?.hoyMm ?? 0).toLocaleString('es-BO')} mm</b>
+              <span>{masLluvia?.nombre} · hoy</span>
+            </a>
+            <a href="#pluviometros" className={`${s.vivoFlotante} ${s.vivoFlotante2}`} aria-label={`${enLinea} de ${red.estaciones.length} estaciones en línea`}>
+              <b>📡 {enLinea}/{red.estaciones.length}</b>
+              <span>estaciones en línea</span>
+            </a>
             </div>
-            <div className={s.miniDatos}>
-              <span><b>{masLluvia?.humedad}%</b>humedad</span>
-              <span><b>{masLluvia?.temperatura}°</b>temperatura</span>
-              <span><b>{enLinea}/{red.estaciones.length}</b>en línea</span>
-            </div>
-            <a href="#pluviometros" className={s.verMas}>Ver la red de pluviómetros →</a>
+            <IaCircuito nodos={nodosIa(c.whatsapp)} />
           </div>
         </div>
       </section>
 
-      {/* ---------- Lo que hacemos ---------- */}
-      <section className={s.franja}>
-        <div className={`${s.contenedor} ${s.pilares}`}>
-          <div><span>💧</span><b>Pluviómetros digitales</b><p>Cada milímetro de lluvia de tu campo, sin ir a revisar.</p></div>
-          <div><span>🌦️</span><b>Pronóstico de tu lote</b><p>Varios modelos promediados para el punto exacto.</p></div>
-          <div><span>💬</span><b>Agente de WhatsApp</b><p>Pregunta «¿llueve mañana?» y te responde al instante.</p></div>
-          <div><span>🔔</span><b>Alertas a tiempo</b><p>Lluvia, calor, helada y viento antes de que pasen.</p></div>
-        </div>
-      </section>
-
-      {/* ---------- IA en todo IAGRO ---------- */}
-      <section id="ia" className={`${s.seccion} ${s.seccionIa}`}>
-        <div className={s.contenedor}>
-          <header className={s.cabeza}>
-            <span className={s.etiqueta}>Inteligencia artificial</span>
-            <h2>La <span className={s.textoIa}>IA de IAGRO</span> trabaja en todo, para tu campo</h2>
-            <p>Del pluviómetro al pronóstico, del agente de WhatsApp a la app: toca cada parte y mira cómo te ayuda.</p>
-          </header>
-          <IaCircuito nodos={nodosIa(c.whatsapp)} />
-          <div className={s.iaCifras}>
-            <div><b><Contador valor={24} />/7</b><span>el agente responde</span></div>
-            <div><b><Contador valor={7} /></b><span>días de pronóstico para tu lote</span></div>
-            <div><b><Contador valor={30} /> min</b><span>y el pronóstico se actualiza</span></div>
-            <div><b><Contador valor={6} /></b><span>cultivos con consejos por etapa</span></div>
-          </div>
+      {/* ---------- Cifras ---------- */}
+      <section className={s.franjaCifras}>
+        <div className={`${s.contenedor} ${s.iaCifras}`}>
+          <div><b>24/7</b><span>el agente de IA responde</span></div>
+          <div><b><Contador valor={7} /></b><span>días de pronóstico para tu lote</span></div>
+          <div><b><Contador valor={30} /> min</b><span>y el pronóstico se actualiza</span></div>
+          <div><b><Contador valor={6} /></b><span>cultivos con consejos por etapa</span></div>
         </div>
       </section>
 

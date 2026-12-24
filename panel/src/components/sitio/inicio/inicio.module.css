@@ -580,11 +580,34 @@
 .iaCifras b { display: block; font-family: var(--font-display, sans-serif); font-size: clamp(30px, 4vw, 44px); font-variant-numeric: tabular-nums; background: linear-gradient(90deg, var(--hoja-viva), var(--cielo)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .iaCifras > div > span { font-size: 14px; color: rgba(255, 255, 255, 0.72); }
 
+/* ---------- Portada con IA ---------- */
+.hero .contenedor { grid-template-columns: 1fr 1.12fr; gap: 36px; }
+.heroTexto h1 { font-size: clamp(34px, 4.3vw, 56px); }
+.rotativo { display: block; min-height: 2.12em; color: #fff; }
+.cursor { display: inline-block; width: 0.08em; height: 0.9em; margin-left: 4px; vertical-align: -0.08em; background: var(--hoja-viva); border-radius: 2px; animation: parpadea 1s steps(1) infinite; }
+@keyframes parpadea { 50% { opacity: 0; } }
+.heroIa { position: relative; }
+.heroIa .iaPanel { max-width: 560px; }
+.vivoFlotante {
+  position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; color: #fff; text-decoration: none;
+  background: rgba(19, 33, 61, 0.72); border: 1px solid rgba(148, 204, 82, 0.35); backdrop-filter: blur(10px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3); font-size: 12px; animation: flota 5s ease-in-out infinite;
+}
+.vivoFila { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.vivoFlotante b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.vivoFlotante span:last-child { color: rgba(255, 255, 255, 0.7); }
+.vivoFlotante .vivo { font-size: 11px; }
+.vivoFlotante2 { animation-delay: -2.5s; border-color: rgba(126, 200, 227, 0.35); }
+.franjaCifras { background: linear-gradient(180deg, #0f1b33, #13213d); padding: 34px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.franjaCifras .iaCifras { margin-top: 0; }
+
 /* ---------- Celular y tablet ---------- */
 @media (max-width: 960px) {
   .hero .contenedor, .dosColumnas, .red { grid-template-columns: 1fr; }
   .hero { padding: 48px 0 170px; }
   .cultivoCuerpo { grid-template-columns: 1fr; }
+  .hero .contenedor { grid-template-columns: 1fr; }
+  .heroIa { margin-top: 26px; }
   .cultivoEscena { min-height: 280px; }
   .pilares { grid-template-columns: 1fr 1fr; }
   .pilares > div:nth-child(3) { border-left: 0; }
@@ -612,5 +635,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lluviaFondo, .flotante, .heroTarjeta, .punto::after, .planta, .cultivoPlanta, .iaPulso, .iaPulsoTenue, .iaHalo, .iaGiro, .textoIa { animation: none; }
+  .lluviaFondo, .flotante, .heroTarjeta, .punto::after, .planta, .cultivoPlanta, .iaPulso, .iaPulsoTenue, .iaHalo, .iaGiro, .textoIa, .vivoFlotante, .cursor { animation: none; }
 }
