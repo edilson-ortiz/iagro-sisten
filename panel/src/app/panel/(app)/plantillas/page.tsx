@@ -113,7 +113,7 @@ export default async function PlantillasPage({ searchParams }: { searchParams: P
       </Encabezado>
 
       {error && (
-        <Card className="mb-4 flex items-start gap-3 border-estado-aviso/40 bg-estado-aviso/5 p-5 text-sm">
+        <Card className="mb-4 flex items-start gap-3 bg-estado-aviso/10 p-5 shadow-none ring-1 ring-inset ring-estado-aviso/35 text-sm">
           <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-estado-aviso" />
           <p>{error}</p>
         </Card>

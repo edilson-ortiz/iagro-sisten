@@ -110,7 +110,7 @@ export default async function ConsumoPage({ searchParams }: { searchParams: Prom
       </Encabezado>
 
       {sinToken && (
-        <Card className="mb-4 flex items-start gap-3 border-estado-aviso/40 bg-estado-aviso/5 p-5 text-sm">
+        <Card className="mb-4 flex items-start gap-3 bg-estado-aviso/10 p-5 shadow-none ring-1 ring-inset ring-estado-aviso/35 text-sm">
           <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-estado-aviso" />
           <div className="grid gap-1">
             <p className="font-medium">Falta conectar Chatwoot</p>
@@ -122,14 +122,14 @@ export default async function ConsumoPage({ searchParams }: { searchParams: Prom
         </Card>
       )}
 
-      <nav className="mb-4 flex w-fit gap-1 rounded-lg border bg-card p-1 text-sm" aria-label="Vista">
+      <nav className="mb-4 flex w-fit gap-1 rounded-xl bg-muted p-1 text-sm" aria-label="Vista">
         {[{ v: '', label: 'Ciclo de cada usuario', icon: CalendarClockIcon }, { v: 'mes', label: 'Por mes (analítica)', icon: CoinsIcon }].map((t) => (
           <Link
             key={t.v || 'ciclo'}
             href={t.v ? `/panel/consumo?vista=${t.v}` : '/panel/consumo'}
             aria-current={(t.v === 'mes') === porMes ? 'page' : undefined}
-            className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors',
-              (t.v === 'mes') === porMes ? 'bg-primary text-primary-foreground' : 'hover:bg-accent')}
+            className={cn('flex min-h-10 items-center gap-1.5 rounded-lg px-3 transition-colors',
+              (t.v === 'mes') === porMes ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
           >
             <t.icon className="size-4" /> {t.label}
           </Link>

@@ -54,7 +54,7 @@ export default async function AppWebPage({ searchParams }: { searchParams: Promi
       <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
         {[['probar', 'Probar con mi número'], ['pronostico', 'Enviar pronóstico'], ['toques', 'Tocaron sin enviar'], ['alertas', 'Clientes con alertas'], ['difusion', 'Enviar notificación'],
           ['invitacion', 'Invitación'], ['reglas', 'Alertas automáticas'], ['textos', 'Botones y textos'], ['historial', 'Historial'], ['enviadas', 'Notificaciones enviadas']]
-          .map(([id, t]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-full border bg-card px-3 py-1.5 text-sm hover:bg-accent">{t}</a>)}
+          .map(([id, t]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-full bg-card px-3.5 py-2 text-sm font-medium shadow-tarjeta transition-colors hover:text-primary">{t}</a>)}
       </nav>
 
       {/* Embudo de las alertas: consultó → invitado → abrió la página → activó */}

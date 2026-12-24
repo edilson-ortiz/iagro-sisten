@@ -4,17 +4,19 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Papa from 'papaparse';
 import {
-  ArrowLeftIcon, CalendarClockIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ListChecksIcon, FileSpreadsheetIcon, Loader2Icon, RefreshCwIcon, SendIcon, UploadIcon, XIcon,
+  ArrowLeftIcon, CalendarClockIcon, CheckCircle2Icon, ImageIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ListChecksIcon, FileSpreadsheetIcon, Loader2Icon, RefreshCwIcon, SendIcon, UploadIcon, XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label, NativeSelect, Textarea } from '@/components/ui/input';
 import { VistaPrevia } from '@/components/campanas/vista-previa';
+import { Paso } from '@/components/paso';
 import { actualizarPlantillas, crearCampana } from '@/app/panel/(app)/campanas/actions';
 import type { Plantilla } from '@/lib/campanas/chatwoot';
 import { normalizarTelefono } from '@/lib/campanas/telefono';
 import { CLAVE_DESDE_MAPA, type ArchivoContactos } from '@/lib/campanas/desde-mapa';
+import { CATEGORIAS, IDIOMAS } from '@/lib/plantillas-form';
 import { cn } from '@/lib/utils';
 
 type Archivo = { nombre: string; columnas: string[]; filas: Record<string, string>[] };
@@ -234,7 +236,7 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
           />
         ) : (<>
         <Card>
-          <CardHeader><CardTitle>1. Datos de la difusión</CardTitle></CardHeader>
+          <CardHeader><Paso n={1}>Datos de la difusión</Paso></CardHeader>
           <CardContent className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="c-nombre">Nombre *</Label>
@@ -250,8 +252,8 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-3">
             <div>
-              <CardTitle>2. Plantilla</CardTitle>
-              <CardDescription>Plantillas aprobadas por Meta, tal como las tiene Chatwoot.</CardDescription>
+              <Paso n={2}>Plantilla</Paso>
+              <CardDescription className="mt-1">Elige el mensaje que se envía. Solo aparecen las aprobadas por Meta.</CardDescription>
             </div>
             <Button variant="outline" size="sm" onClick={actualizar} disabled={actualizando}>
               {actualizando ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />} Actualizar desde Meta
@@ -259,17 +261,42 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
           </CardHeader>
           <CardContent className="grid gap-3">
             {errorPlantillas && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{errorPlantillas}</p>}
-            <div className="grid gap-2">
-              <Label htmlFor="c-plantilla">Plantilla *</Label>
-              <NativeSelect id="c-plantilla" value={sel} onChange={(e) => { setSel(e.target.value); setVars({}); }}>
-                <option value="" disabled>Elige una plantilla…</option>
-                {plantillas.map((p) => (
-                  <option key={clave(p)} value={clave(p)} disabled={!p.soportada}>
-                    {p.nombre} · {p.idioma} · {p.categoria.toLowerCase()}{p.soportada ? '' : ` — ${p.motivo}`}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
+            {plantillas.length === 0 && !errorPlantillas ? (
+              <div className="rounded-xl bg-muted/50 p-4 text-sm">
+                <p className="font-medium">Todavía no hay plantillas aprobadas.</p>
+                <p className="mt-1 text-muted-foreground">
+                  Crea una en <a href="/panel/plantillas/nueva" className="font-medium text-primary hover:underline">Plantillas</a>; cuando Meta la apruebe, toca «Actualizar desde Meta».
+                </p>
+              </div>
+            ) : (
+              <div className="grid max-h-[420px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2" role="radiogroup" aria-label="Plantilla">
+                {plantillas.map((p) => {
+                  const activa = clave(p) === sel;
+                  return (
+                    <button
+                      key={clave(p)} type="button" role="radio" aria-checked={activa} disabled={!p.soportada}
+                      onClick={() => { setSel(clave(p)); setVars({}); }}
+                      className={cn(
+                        'flex min-h-10 flex-col gap-1.5 rounded-xl p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
+                        activa ? 'bg-primary/10 ring-1 ring-primary' : 'bg-muted/50 hover:bg-muted',
+                      )}
+                    >
+                      <span className="flex w-full items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate font-mono text-[13px] font-semibold">{p.nombre}</span>
+                        {p.imagen && <ImageIcon className="size-4 shrink-0 text-muted-foreground" aria-label="Con imagen" />}
+                        {activa && <CheckCircle2Icon className="size-4 shrink-0 text-primary" />}
+                      </span>
+                      <span className="line-clamp-2 text-sm text-muted-foreground">{p.soportada ? p.cuerpo : p.motivo}</span>
+                      <span className="flex flex-wrap gap-1.5 text-xs">
+                        <span className="rounded-md bg-card px-1.5 py-0.5 font-medium">{CATEGORIAS[p.categoria] ?? p.categoria}</span>
+                        <span className="rounded-md bg-card px-1.5 py-0.5 text-muted-foreground">{IDIOMAS[p.idioma] ?? p.idioma}</span>
+                        {p.botones.length > 0 && <span className="rounded-md bg-card px-1.5 py-0.5 text-muted-foreground">{p.botones.length} botón{p.botones.length === 1 ? '' : 'es'}</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {plantilla && (
               <p className="text-xs text-muted-foreground">
                 {variables.length ? <>Variables: {variables.map((v) => <code key={v} className="mr-1 rounded bg-muted px-1">{`{{${v}}}`}</code>)}</> : 'Sin variables.'}
@@ -290,8 +317,8 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
         <Card>
           <CardHeader className="flex-row items-start justify-between gap-3">
             <div>
-              <CardTitle>3. Contactos</CardTitle>
-              <CardDescription>Archivo CSV o Excel (.xlsx) con una fila por contacto. Hasta 100.000 contactos.</CardDescription>
+              <Paso n={3}>Contactos</Paso>
+              <CardDescription className="mt-1">Archivo CSV o Excel (.xlsx) con una fila por contacto. Hasta 100.000 contactos.</CardDescription>
             </div>
             {plantilla && <Button variant="ghost" size="sm" onClick={descargarModelo}><DownloadIcon /> Modelo CSV</Button>}
           </CardHeader>
@@ -304,7 +331,7 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
                 onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
                 onDragLeave={() => setArrastrando(false)}
                 onDrop={(e) => { e.preventDefault(); setArrastrando(false); cargar(e.dataTransfer.files[0]); }}
-                className={cn('flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-10 text-sm text-muted-foreground transition-colors hover:bg-accent',
+                className={cn('flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-input px-4 py-10 text-sm text-muted-foreground transition-colors hover:bg-accent',
                   arrastrando && 'border-primary bg-accent')}
               >
                 {leyendo ? <Loader2Icon className="size-6 animate-spin" /> : <UploadIcon className="size-6" />}
@@ -312,13 +339,13 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
                 <span className="text-xs">.csv o .xlsx · la primera fila debe tener los nombres de las columnas</span>
               </button>
             ) : (
-              <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 p-3">
                 <span className="flex min-w-0 items-center gap-2 text-sm">
                   <FileSpreadsheetIcon className="size-5 shrink-0 text-primary" />
                   <span className="truncate font-medium">{archivo.nombre}</span>
                   <span className="shrink-0 text-muted-foreground">· {archivo.filas.length.toLocaleString('es-BO')} filas · {archivo.columnas.length} columnas</span>
                 </span>
-                <Button variant="ghost" size="icon" className="size-8" aria-label="Quitar archivo" onClick={() => setArchivo(null)}><XIcon /></Button>
+                <Button variant="ghost" size="icon" aria-label="Quitar archivo" onClick={() => setArchivo(null)}><XIcon /></Button>
               </div>
             )}
 
@@ -384,11 +411,11 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>4. Envío</CardTitle></CardHeader>
+          <CardHeader><Paso n={4}>Envío</Paso></CardHeader>
           <CardContent className="grid gap-3">
             <div className="grid gap-2 sm:grid-cols-2">
               {(['ahora', 'programar'] as const).map((v) => (
-                <label key={v} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border p-3', envio === v && 'border-primary bg-primary/5')}>
+                <label key={v} className={cn('flex cursor-pointer items-start gap-3 rounded-xl p-3 transition-colors', envio === v ? 'bg-primary/10 ring-1 ring-primary' : 'bg-muted/50 hover:bg-muted')}>
                   <input type="radio" name="envio" className="mt-1 accent-primary" checked={envio === v} onChange={() => setEnvio(v)} />
                   <span className="text-sm">
                     <span className="block font-medium">{v === 'ahora' ? 'Enviar ahora' : 'Programar'}</span>
@@ -426,8 +453,8 @@ export function FormCampana({ plantillasIniciales, errorPlantillas }: { plantill
           </div>
           {analisis.validos.length > 1 && (
             <div className="flex gap-1">
-              <Button variant="outline" size="icon" className="size-8" aria-label="Contacto anterior" disabled={ver === 0} onClick={() => setVer((x) => Math.max(0, x - 1))}><ChevronLeftIcon /></Button>
-              <Button variant="outline" size="icon" className="size-8" aria-label="Contacto siguiente" disabled={ver >= analisis.validos.length - 1} onClick={() => setVer((x) => x + 1)}><ChevronRightIcon /></Button>
+              <Button variant="outline" size="icon" aria-label="Contacto anterior" disabled={ver === 0} onClick={() => setVer((x) => Math.max(0, x - 1))}><ChevronLeftIcon /></Button>
+              <Button variant="outline" size="icon" aria-label="Contacto siguiente" disabled={ver >= analisis.validos.length - 1} onClick={() => setVer((x) => x + 1)}><ChevronRightIcon /></Button>
             </div>
           )}
         </CardHeader>
@@ -458,7 +485,7 @@ function Revision({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>5. Revisa antes de enviar</CardTitle>
+        <Paso n={5}>Revisa antes de enviar</Paso>
         <CardDescription>
           <strong className="text-foreground">{nombre}</strong> · plantilla <code>{plantilla}</code> · <strong className="text-foreground">{total} contacto(s)</strong>,{' '}
           {envio === 'ahora' ? 'se envía ahora mismo' : <>programada para <strong className="text-foreground">{cuando.replace(/^el /, '')}</strong></>}.

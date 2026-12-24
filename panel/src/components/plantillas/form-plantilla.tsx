@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  BracesIcon, CornerUpLeftIcon, ExternalLinkIcon, ImageIcon, Loader2Icon, PhoneIcon, PlusIcon, SendIcon, Trash2Icon, TypeIcon, XIcon,
+  BracesIcon, CheckIcon, CornerUpLeftIcon, CopyPlusIcon, ExternalLinkIcon, ImageIcon, Loader2Icon, PhoneIcon, PlusIcon, SendIcon, Trash2Icon, TypeIcon, XIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label, NativeSelect, Textarea } from '@/components/ui/input';
 import { VistaPrevia } from '@/components/campanas/vista-previa';
+import { Paso } from '@/components/paso';
 import { IDIOMAS, LIMITES, esquemaPlantilla, variablesDe, type BotonForm, type PlantillaForm } from '@/lib/plantillas-form';
+import { MODELOS, type Modelo } from '@/lib/plantillas-modelos';
 import { cn } from '@/lib/utils';
 
 type Boton = BotonForm & { clave: number };
@@ -50,7 +52,7 @@ function Opcion({ activo, onClick, icon: Icon, children }: { activo: boolean; on
   return (
     <button
       type="button" onClick={onClick} aria-pressed={activo}
-      className={cn('flex min-h-10 items-center gap-1.5 rounded-md px-3 text-sm transition-colors', activo ? 'bg-primary text-primary-foreground' : 'hover:bg-accent')}
+      className={cn('flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-sm transition-colors', activo ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
     >
       <Icon className="size-4" /> {children}
     </button>
@@ -59,14 +61,18 @@ function Opcion({ activo, onClick, icon: Icon, children }: { activo: boolean; on
 
 let claves = 0;
 
-export function FormPlantilla({ inicial }: { inicial?: InicialPlantilla }) {
+export function FormPlantilla({ inicial, modelo: modeloInicial }: { inicial?: InicialPlantilla; modelo?: string }) {
   const router = useRouter();
-  const [p, setP] = useState<Estado>(() => ({
-    nombre: inicial?.nombre ?? '', categoria: inicial?.categoria ?? 'MARKETING', idioma: inicial?.idioma ?? 'es',
-    encabezado: inicial?.encabezado ?? 'ninguno', encabezado_texto: inicial?.encabezado_texto ?? '',
-    cuerpo: inicial?.cuerpo ?? '', ejemplos: inicial?.ejemplos ?? [], pie: inicial?.pie ?? '',
-    botones: (inicial?.botones ?? []).map((b) => ({ ...b, clave: ++claves })),
-  }));
+  const [p, setP] = useState<Estado>(() => {
+    const ini: InicialPlantilla | undefined = inicial ?? MODELOS.find((m) => m.id === modeloInicial)?.plantilla;
+    return {
+      nombre: ini?.nombre ?? '', categoria: ini?.categoria ?? 'MARKETING', idioma: ini?.idioma ?? 'es',
+      encabezado: ini?.encabezado ?? 'ninguno', encabezado_texto: ini?.encabezado_texto ?? '',
+      cuerpo: ini?.cuerpo ?? '', ejemplos: ini?.ejemplos ?? [], pie: ini?.pie ?? '',
+      botones: (ini?.botones ?? []).map((b) => ({ ...b, clave: ++claves })),
+    };
+  });
+  const [modelo, setModelo] = useState<string | undefined>(modeloInicial);
   const [imagen, setImagen] = useState<File | null>(null);
   const [verImagen, setVerImagen] = useState<string>('');
   const [enviando, setEnviando] = useState(false);
@@ -74,6 +80,13 @@ export function FormPlantilla({ inicial }: { inicial?: InicialPlantilla }) {
   const archivoRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => { if (verImagen) URL.revokeObjectURL(verImagen); }, [verImagen]);
+
+  function usarModelo(m: Modelo) {
+    if (p.cuerpo.trim() && modelo !== m.id && !window.confirm('Se reemplaza lo que escribiste por el modelo. ¿Seguir?')) return;
+    setModelo(m.id);
+    setP({ ...m.plantilla, botones: m.plantilla.botones.map((b) => ({ ...b, clave: ++claves })) });
+    requestAnimationFrame(() => document.getElementById('pl-nombre')?.focus());
+  }
 
   const cambio = <K extends keyof Estado>(k: K, v: Estado[K]) => setP((x) => ({ ...x, [k]: v }));
   const vars = useMemo(() => variablesDe(p.cuerpo), [p.cuerpo]);
@@ -148,8 +161,38 @@ export function FormPlantilla({ inicial }: { inicial?: InicialPlantilla }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="grid gap-4">
+        {!inicial && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><CopyPlusIcon className="size-4 text-muted-foreground" /> Empezar con un modelo</CardTitle>
+              <CardDescription>Opcional. Elige uno y cambia lo que quieras, o escribe la tuya desde cero.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Modelos de plantilla">
+                {MODELOS.map((m) => (
+                  <button
+                    key={m.id} type="button" onClick={() => usarModelo(m)} aria-pressed={modelo === m.id}
+                    className={cn(
+                      'flex min-h-10 items-start gap-3 rounded-xl p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      modelo === m.id ? 'bg-primary/10 ring-1 ring-primary' : 'bg-muted/50 hover:bg-muted',
+                    )}
+                  >
+                    <span className={cn('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full', modelo === m.id ? 'bg-primary text-primary-foreground' : 'ring-1 ring-border')}>
+                      {modelo === m.id && <CheckIcon className="size-3.5" />}
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">{m.titulo}</span>
+                      <span className="block text-sm text-muted-foreground">{m.descripcion}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
-          <CardHeader><CardTitle>Datos</CardTitle></CardHeader>
+          <CardHeader><Paso n={1}>Datos</Paso></CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5 sm:col-span-2">
               <Label htmlFor="pl-nombre">Nombre (solo lo ves tú)</Label>
@@ -183,11 +226,11 @@ export function FormPlantilla({ inicial }: { inicial?: InicialPlantilla }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Encabezado</CardTitle>
+            <Paso n={2}>Encabezado</Paso>
             <CardDescription>Opcional. Una imagen llama más la atención (ideal 1200 × 628 px, JPG o PNG).</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <div className="flex w-fit flex-wrap gap-1 rounded-lg border bg-card p-1" role="group" aria-label="Tipo de encabezado">
+            <div className="flex w-fit flex-wrap gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Tipo de encabezado">
               <Opcion activo={p.encabezado === 'ninguno'} onClick={() => cambio('encabezado', 'ninguno')} icon={XIcon}>Sin encabezado</Opcion>
               <Opcion activo={p.encabezado === 'imagen'} onClick={() => cambio('encabezado', 'imagen')} icon={ImageIcon}>Imagen</Opcion>
               <Opcion activo={p.encabezado === 'texto'} onClick={() => cambio('encabezado', 'texto')} icon={TypeIcon}>Texto</Opcion>
@@ -211,7 +254,7 @@ export function FormPlantilla({ inicial }: { inicial?: InicialPlantilla }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Mensaje</CardTitle>
+            <Paso n={3}>Mensaje</Paso>
             <CardDescription>
               Usa variables para lo que cambia en cada cliente (nombre, zona…). En Difusiones eliges qué va en cada una.
             </CardDescription>
@@ -253,7 +296,7 @@ export function FormPlantilla({ inicial }: { inicial?: InicialPlantilla }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Botones</CardTitle>
+            <Paso n={4}>Botones</Paso>
             <CardDescription>Hasta 10: respuesta rápida (el cliente toca y te responde), enlace (hasta 2) y llamada (1).</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">

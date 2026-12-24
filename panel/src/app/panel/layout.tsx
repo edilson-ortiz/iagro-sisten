@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Providers } from '@/components/providers';
-import { interPanel as inter } from '@/fuentes/fuentes';
+import { manropePanel as manrope } from '@/fuentes/fuentes';
 import '../globals.css';
 
 export const metadata: Metadata = {
@@ -11,14 +11,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f7faf8' },
-    { media: '(prefers-color-scheme: dark)', color: '#111714' },
+    { media: '(prefers-color-scheme: light)', color: '#f2f4f0' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e1511' },
   ],
 };
 
 export default function PanelRaizLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`${inter.variable} min-h-dvh bg-background font-sans text-foreground`}>
+    <div className={`${manrope.variable} min-h-dvh bg-background font-sans text-foreground`}>
       <Providers>{children}</Providers>
     </div>
   );

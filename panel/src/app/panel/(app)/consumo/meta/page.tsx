@@ -54,7 +54,7 @@ export default async function ConsumoMetaPage({ searchParams }: { searchParams: 
         descripcion="Lo que Meta cuenta y cobra por tu número de WhatsApp. Las respuestas dentro de las 24 h del último mensaje del cliente son gratis; las plantillas se cobran por mensaje según su categoría."
       />
 
-      <nav className="mb-4 flex w-fit flex-wrap gap-1 rounded-lg border bg-card p-1 text-sm" aria-label="Vista">
+      <nav className="mb-4 flex w-fit flex-wrap gap-1 rounded-xl bg-muted p-1 text-sm" aria-label="Vista">
         {[
           { href: '/panel/consumo', label: 'Ciclo de cada usuario', icon: CalendarClockIcon },
           { href: '/panel/consumo?vista=mes', label: 'Por mes (analítica)', icon: CoinsIcon },
@@ -62,7 +62,7 @@ export default async function ConsumoMetaPage({ searchParams }: { searchParams: 
         ].map((t) => (
           <Link
             key={t.href} href={t.href} aria-current={t.activo ? 'page' : undefined}
-            className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 transition-colors', t.activo ? 'bg-primary text-primary-foreground' : 'hover:bg-accent')}
+            className={cn('flex items-center gap-1.5 min-h-10 rounded-lg px-3 transition-colors', t.activo ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
           >
             <t.icon className="size-4" /> {t.label}
           </Link>
@@ -74,7 +74,7 @@ export default async function ConsumoMetaPage({ searchParams }: { searchParams: 
       </div>
 
       {'error' in r ? (
-        <Card className="flex items-start gap-3 border-estado-aviso/40 bg-estado-aviso/5 p-5 text-sm">
+        <Card className="flex items-start gap-3 bg-estado-aviso/10 p-5 shadow-none ring-1 ring-inset ring-estado-aviso/35 text-sm">
           <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-estado-aviso" />
           <p>{r.error}</p>
         </Card>

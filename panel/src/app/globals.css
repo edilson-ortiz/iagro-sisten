@@ -3,32 +3,37 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Tokens de color (estilo shadcn/ui) — verde IAGRO como primario */
+/* Marca IAGRO (ver CLAUDE.md): verde #2E9D45, azul tinta #2B3A67, barra lateral #16231C, fondo #F2F4F0.
+   El primario de botones y enlaces es un verde un poco más oscuro (#237F36) para que el texto blanco cumpla AA. */
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.985 0.004 150);
-  --foreground: oklch(0.2 0.02 160);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 160);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 160);
-  --primary: oklch(0.58 0.15 155);
-  --primary-foreground: oklch(0.99 0.01 155);
-  --secondary: oklch(0.96 0.01 155);
-  --secondary-foreground: oklch(0.25 0.03 160);
-  --muted: oklch(0.96 0.008 155);
-  --muted-foreground: oklch(0.5 0.02 160);
-  --accent: oklch(0.95 0.02 155);
-  --accent-foreground: oklch(0.25 0.03 160);
-  --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.91 0.01 155);
-  --input: oklch(0.91 0.01 155);
-  --ring: oklch(0.58 0.15 155);
-  --sidebar: oklch(0.975 0.008 155);
-  --sidebar-foreground: oklch(0.3 0.02 160);
-  --sidebar-accent: oklch(0.93 0.03 155);
-  --sidebar-accent-foreground: oklch(0.25 0.05 160);
-  --sidebar-border: oklch(0.91 0.01 155);
+  --marca: #2e9d45;
+  --tinta: #2b3a67;
+  --background: #f2f4f0;
+  --foreground: #16231c;
+  --card: #ffffff;
+  --card-foreground: #16231c;
+  --popover: #ffffff;
+  --popover-foreground: #16231c;
+  --primary: #237f36;
+  --primary-foreground: #ffffff;
+  --secondary: #eaefe8;
+  --secondary-foreground: #1f2e26;
+  --muted: #eef2ec;
+  --muted-foreground: #5d6b63;
+  --accent: #e6f1e7;
+  --accent-foreground: #16231c;
+  --destructive: oklch(0.55 0.21 27);
+  --border: #dfe5dd;
+  --input: #d5ddd3;
+  --ring: #2e9d45;
+  --sidebar: #16231c;
+  --sidebar-foreground: #c9d4cd;
+  --sidebar-muted: #8fa197;
+  --sidebar-accent: rgb(95 203 118 / 0.14);
+  --sidebar-accent-foreground: #5fcb76;
+  --sidebar-border: rgb(255 255 255 / 0.07);
+  --sombra-tarjeta: 0 1px 2px rgb(22 35 28 / 0.04), 0 8px 24px -8px rgb(22 35 28 / 0.1);
 
   /* Gráficos (validados para daltonismo; ver dataviz) */
   --chart-1: #2a78d6;
@@ -44,29 +49,33 @@
 }
 
 .dark {
-  --background: oklch(0.16 0.01 160);
-  --foreground: oklch(0.96 0.005 155);
-  --card: oklch(0.2 0.012 160);
-  --card-foreground: oklch(0.96 0.005 155);
-  --popover: oklch(0.2 0.012 160);
-  --popover-foreground: oklch(0.96 0.005 155);
-  --primary: oklch(0.7 0.15 155);
-  --primary-foreground: oklch(0.16 0.02 160);
-  --secondary: oklch(0.26 0.015 160);
-  --secondary-foreground: oklch(0.96 0.005 155);
-  --muted: oklch(0.26 0.012 160);
-  --muted-foreground: oklch(0.7 0.015 160);
-  --accent: oklch(0.28 0.03 155);
-  --accent-foreground: oklch(0.96 0.005 155);
+  --marca: #5fcb76;
+  --tinta: #9fb0e6;
+  --background: #0e1511;
+  --foreground: #e8eee9;
+  --card: #16201a;
+  --card-foreground: #e8eee9;
+  --popover: #1a251f;
+  --popover-foreground: #e8eee9;
+  --primary: #5fcb76;
+  --primary-foreground: #0f1612;
+  --secondary: #1f2b24;
+  --secondary-foreground: #e8eee9;
+  --muted: #1d2822;
+  --muted-foreground: #9aa9a0;
+  --accent: #213127;
+  --accent-foreground: #e8eee9;
   --destructive: oklch(0.65 0.2 25);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.7 0.15 155);
-  --sidebar: oklch(0.18 0.012 160);
-  --sidebar-foreground: oklch(0.88 0.01 155);
-  --sidebar-accent: oklch(0.27 0.04 155);
-  --sidebar-accent-foreground: oklch(0.96 0.005 155);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.13);
+  --ring: #5fcb76;
+  --sidebar: #0a100c;
+  --sidebar-foreground: #c9d4cd;
+  --sidebar-muted: #7f9187;
+  --sidebar-accent: rgb(95 203 118 / 0.14);
+  --sidebar-accent-foreground: #5fcb76;
+  --sidebar-border: rgb(255 255 255 / 0.06);
+  --sombra-tarjeta: 0 0 0 1px rgb(255 255 255 / 0.06);
 
   --chart-1: #3987e5;
   --chart-2: #199e70;
@@ -80,7 +89,11 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --shadow-tarjeta: var(--sombra-tarjeta);
+  --color-marca: var(--marca);
+  --color-tinta: var(--tinta);
+  --color-sidebar-muted: var(--sidebar-muted);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

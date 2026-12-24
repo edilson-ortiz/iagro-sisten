@@ -39,7 +39,7 @@ export default async function IaPage({ searchParams }: { searchParams: Promise<R
       </Encabezado>
 
       {(sinClave || cfg?.activa === false) && (
-        <Card className="mb-4 flex items-start gap-3 border-estado-aviso/40 bg-estado-aviso/5 p-5 text-sm">
+        <Card className="mb-4 flex items-start gap-3 bg-estado-aviso/10 p-5 shadow-none ring-1 ring-inset ring-estado-aviso/35 text-sm">
           <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-estado-aviso" />
           <p>
             {cfg?.activa === false

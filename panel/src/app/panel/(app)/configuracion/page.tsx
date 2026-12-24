@@ -53,7 +53,7 @@ export default async function ConfiguracionPage() {
 
       <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
         {[{ id: 'planes', titulo: 'Planes' }, ...GRUPOS].filter((g) => g.id === 'planes' || porGrupo.has(g.id)).map((g) => (
-          <a key={g.id} href={`#${g.id}`} className="shrink-0 rounded-full border bg-card px-3 py-1.5 text-sm hover:bg-accent">{g.titulo}</a>
+          <a key={g.id} href={`#${g.id}`} className="shrink-0 rounded-full bg-card px-3.5 py-2 text-sm font-medium shadow-tarjeta transition-colors hover:text-primary">{g.titulo}</a>
         ))}
       </nav>
 

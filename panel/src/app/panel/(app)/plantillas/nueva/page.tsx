@@ -4,6 +4,7 @@ import { ArrowLeftIcon } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
 import { confMeta, faltaConf, listarPlantillasMeta } from '@/lib/meta-wa';
 import type { BotonForm } from '@/lib/plantillas-form';
+import { modeloPorId } from '@/lib/plantillas-modelos';
 import { Encabezado } from '@/components/shell';
 import { FormPlantilla, type InicialPlantilla } from '@/components/plantillas/form-plantilla';
 
@@ -40,17 +41,18 @@ async function copiaDe(nombre: string, idioma: string): Promise<InicialPlantilla
 export default async function NuevaPlantillaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requerirSesion();
   const sp = await searchParams;
-  const inicial = sp.copiar && sp.idioma ? await copiaDe(sp.copiar, sp.idioma) : undefined;
+  const copia = sp.copiar && sp.idioma ? await copiaDe(sp.copiar, sp.idioma) : undefined;
+  const modelo = copia ? undefined : modeloPorId(sp.modelo);
   return (
     <>
       <Link href="/panel/plantillas" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon className="size-4" /> Plantillas
       </Link>
       <Encabezado
-        titulo={inicial ? `Nueva plantilla (copia de ${sp.copiar})` : 'Nueva plantilla'}
-        descripcion="Escribe el mensaje, agrega imagen y botones, y envíalo a Meta para que lo apruebe."
+        titulo={copia ? `Nueva plantilla (copia de ${sp.copiar})` : 'Nueva plantilla'}
+        descripcion="Elige un modelo o escribe el mensaje, agrega imagen y botones, y envíalo a Meta para que lo apruebe."
       />
-      <FormPlantilla inicial={inicial} />
+      <FormPlantilla key={modelo?.id ?? sp.copiar ?? 'nueva'} inicial={copia} modelo={modelo?.id} />
     </>
   );
 }

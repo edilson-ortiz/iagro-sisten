@@ -6,8 +6,8 @@ import localFont from 'next/font/local';
  * fallaba ("Cannot read properties of null (reading '1')" en next/font): así no depende de internet.
  */
 
-// Panel
-export const interPanel = localFont({ src: './inter.woff2', weight: '100 900', variable: '--font-inter', display: 'swap' });
+// Panel (Manrope, la fuente de la marca)
+export const manropePanel = localFont({ src: './manrope.woff2', weight: '200 800', variable: '--font-manrope', display: 'swap' });
 
 // Radar (/radar/{id})
 export const zillaRadar = localFont({
