@@ -502,6 +502,84 @@
 .lineaEtapas button.activo { background: var(--hoja); color: #fff; }
 .deslizador input { width: 100%; accent-color: var(--hoja); height: 32px; cursor: pointer; }
 
+/* ---------- IA en todo IAGRO ---------- */
+.seccionIa {
+  background:
+    radial-gradient(600px 380px at 50% 45%, rgba(126, 200, 227, 0.16), transparent 70%),
+    radial-gradient(900px 500px at 50% 120%, rgba(124, 179, 66, 0.18), transparent 60%),
+    linear-gradient(180deg, #0b1528, #13213d);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+.seccionIa::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.35;
+  background-image: linear-gradient(rgba(126, 200, 227, 0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(126, 200, 227, 0.08) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+}
+.seccionIa .contenedor { position: relative; }
+.seccionIa h2 { color: #fff; }
+.seccionIa .cabeza { margin-left: auto; margin-right: auto; text-align: center; }
+.seccionIa .cabeza p { color: rgba(255, 255, 255, 0.78); }
+.seccionIa .etiqueta { color: var(--hoja-viva); }
+.textoIa { background: linear-gradient(90deg, var(--hoja-viva), var(--cielo), var(--hoja-viva)); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: brillo 6s linear infinite; }
+
+.iaCaja { display: grid; gap: 22px; }
+.iaLienzo { position: relative; width: 100%; max-width: 1000px; margin: 0 auto; aspect-ratio: 1000 / 560; }
+.iaSvg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.iaPista { fill: none; stroke: rgba(126, 200, 227, 0.22); stroke-width: 2; transition: stroke 0.4s; }
+.iaPistaTenue { fill: none; stroke: rgba(126, 200, 227, 0.12); stroke-width: 1.5; }
+.iaVia { fill: #0f1c36; stroke: rgba(126, 200, 227, 0.45); stroke-width: 1.5; }
+.iaPulso {
+  fill: none; stroke: var(--cielo); stroke-width: 3; stroke-linecap: round;
+  stroke-dasharray: 6 94; stroke-dashoffset: 100; animation: corre 2.8s linear infinite; opacity: 0.7;
+  filter: drop-shadow(0 0 4px rgba(126, 200, 227, 0.9));
+}
+.iaPulsoTenue { fill: none; stroke: rgba(148, 204, 82, 0.8); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 8 220; animation: correTenue 3.6s linear infinite; }
+.iaPistaActiva .iaPista { stroke: rgba(148, 204, 82, 0.6); }
+.iaPistaActiva .iaPulso { stroke: var(--hoja-viva); stroke-width: 4; opacity: 1; animation-duration: 1.2s; filter: drop-shadow(0 0 6px rgba(148, 204, 82, 1)); }
+@keyframes corre { to { stroke-dashoffset: 0; } }
+@keyframes correTenue { from { stroke-dashoffset: 228; } to { stroke-dashoffset: 0; } }
+.iaPin rect { fill: rgba(126, 200, 227, 0.55); }
+.iaHalo { fill: none; stroke: rgba(148, 204, 82, 0.5); stroke-width: 2; transform-origin: 500px 280px; animation: halo 2.6s ease-out infinite; }
+@keyframes halo { from { opacity: 0.9; transform: scale(0.92); } to { opacity: 0; transform: scale(1.25); } }
+.iaGiro { transform-origin: 500px 280px; animation: giro 18s linear infinite; }
+@keyframes giro { to { transform: rotate(360deg); } }
+.iaLetras { font-family: var(--font-display, sans-serif); font-size: 64px; font-weight: 800; letter-spacing: -0.02em; }
+.iaMarca { fill: rgba(255, 255, 255, 0.6); font-size: 13px; font-weight: 700; letter-spacing: 0.3em; }
+
+.iaNodo {
+  position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer;
+}
+.iaIcono {
+  display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; font-size: 28px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(126, 200, 227, 0.3); backdrop-filter: blur(6px);
+  transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s, background 0.3s;
+}
+.iaNombre { font-size: 14px; font-weight: 700; white-space: nowrap; color: rgba(255, 255, 255, 0.75); transition: color 0.3s; }
+.iaNodo:hover .iaIcono, .iaNodo:focus-visible .iaIcono { transform: translateY(-3px); }
+.iaNodo.activo .iaIcono { border-color: var(--hoja-viva); background: rgba(148, 204, 82, 0.16); box-shadow: 0 0 0 6px rgba(148, 204, 82, 0.12), 0 0 30px rgba(148, 204, 82, 0.45); transform: scale(1.08); }
+.iaNodo.activo .iaNombre { color: #fff; }
+.iaNodo:focus-visible { outline: none; }
+.iaNodo:focus-visible .iaIcono { outline: 2px solid var(--cielo); outline-offset: 3px; }
+
+.iaPanel {
+  display: flex; align-items: center; gap: 18px; max-width: 820px; width: 100%; margin: 0 auto; padding: 18px 22px;
+  border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(126, 200, 227, 0.22); backdrop-filter: blur(8px);
+}
+.iaPanelIcono { font-size: 34px; flex: none; }
+.iaPanelTexto { flex: 1; animation: aparece 0.45s ease both; }
+.iaPanelTexto b { font-size: 19px; }
+.iaPanelTexto p { margin: 4px 0 0; color: rgba(255, 255, 255, 0.78); line-height: 1.55; }
+.iaPanel .btn { flex: none; }
+
+.iaCifras { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 30px; }
+.iaCifras div { text-align: center; padding: 18px 10px; border-radius: 18px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.iaCifras b { display: block; font-family: var(--font-display, sans-serif); font-size: clamp(30px, 4vw, 44px); font-variant-numeric: tabular-nums; background: linear-gradient(90deg, var(--hoja-viva), var(--cielo)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.iaCifras > div > span { font-size: 14px; color: rgba(255, 255, 255, 0.72); }
+
 /* ---------- Celular y tablet ---------- */
 @media (max-width: 960px) {
   .hero .contenedor, .dosColumnas, .red { grid-template-columns: 1fr; }
@@ -516,6 +594,7 @@
   .pasos { grid-template-columns: 1fr; }
   .mapa { min-height: 340px; }
   .planDestacado { transform: none; }
+  .iaCifras { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) {
   .seccion { padding: 64px 0; }
@@ -525,8 +604,13 @@
   .tabs { display: flex; }
   .tabs button { flex: 1; padding: 9px 6px; }
   .filaPlantas .planta:nth-child(even) { display: none; }
+  .iaIcono { width: 46px; height: 46px; border-radius: 14px; font-size: 21px; }
+  .iaNombre { font-size: 11px; }
+  .iaLetras { font-size: 54px; }
+  .iaPanel { flex-direction: column; text-align: center; }
+  .iaPanel .btn { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lluviaFondo, .flotante, .heroTarjeta, .punto::after, .planta, .cultivoPlanta { animation: none; }
+  .lluviaFondo, .flotante, .heroTarjeta, .punto::after, .planta, .cultivoPlanta, .iaPulso, .iaPulsoTenue, .iaHalo, .iaGiro, .textoIa { animation: none; }
 }

@@ -8,6 +8,7 @@ export function Cabecera() {
           <span>IAGRO<span className="sub">Clima &amp; Agro Data</span></span>
         </a>
         <nav className="nav-links" aria-label="Secciones">
+          <a href="/#ia">IA</a>
           <a href="/#pluviometros">Pluviómetros</a>
           <a href="/#pronostico">Pronóstico</a>
           <a href="/#cultivos">Cultivos</a>
