@@ -1,7 +1,7 @@
 # IAGRO — stack local completo
 #   docker compose up -d --build
 # Todo en http://localhost:3000 (una sola app Next.js):
-#   /  /contacto  /privacidad  /terminos  /registro  /radar/{id}  /clima  y el panel en /panel
+#   /  /contacto  /privacidad  /terminos  /registro  /radar/{id}  /alertas/…  y el panel en /panel
 name: iagro
 
 services:

@@ -38,20 +38,6 @@ export async function historialAlertas(f: FiltrosAlertas) {
     LIMIT 500`);
 }
 
-export type BloqueadoFila = {
-  id: number; nombre: string | null; telefono: string; zona: string | null;
-  ultima_alerta_lluvia: string; alerta_bloqueada_hasta: string; alertas_7d: number;
-};
-
-/** Usuarios vigentes que no pueden recibir otra alerta todavía (tope semanal u horas mínimas) */
-export async function usuariosBloqueados() {
-  return query<BloqueadoFila>(sql`
-    SELECT id, nombre, telefono, zona, ultima_alerta_lluvia, alerta_bloqueada_hasta, alertas_7d
-    FROM bot_clima.v_usuarios
-    WHERE vigente AND alerta_bloqueada_hasta > now()
-    ORDER BY alerta_bloqueada_hasta`);
-}
-
 /** Cuántos vigentes están listos para recibir alerta y cuántos no tienen ubicación */
 export async function coberturaAlertas() {
   const [r] = await query<{ listos: number; sin_ubicacion: number; no_vigentes: number }>(sql`

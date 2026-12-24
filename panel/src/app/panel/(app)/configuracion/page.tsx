@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import {
-  BellRingIcon, BrainCircuitIcon, CloudRainIcon, CreditCardIcon, GlobeIcon, MegaphoneIcon, MessageSquareTextIcon, PlugIcon, WalletIcon, WebhookIcon,
+  BrainCircuitIcon, CloudRainIcon, CreditCardIcon, GlobeIcon, MegaphoneIcon, MessageSquareTextIcon, PlugIcon, WalletIcon, WebhookIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
@@ -12,7 +12,6 @@ import { Encabezado } from '@/components/shell';
 import { FormGrupo } from '@/components/config/form-grupo';
 import { Planes } from '@/components/config/planes';
 import { fmtFechaHora } from '@/lib/utils';
-import { MODULOS } from '@/lib/modulos';
 import { ClaveGroq } from '@/components/config/clave-groq';
 import { query, sql } from '@/lib/db';
 
@@ -20,18 +19,13 @@ export const metadata: Metadata = { title: 'Configuración' };
 
 const GRUPOS: { id: string; titulo: string; descripcion: string; icon: LucideIcon }[] = [
   { id: 'lluvia', titulo: 'Alerta de lluvia', descripcion: 'Cuándo se avisa y cuántas veces por semana como máximo.', icon: CloudRainIcon },
-  { id: 'difusiones', titulo: 'Difusiones', descripcion: 'Respuestas y pausa automática a quien no responde.', icon: MegaphoneIcon },
-  { id: 'suscripcion', titulo: 'Suscripción', descripcion: 'Prueba gratis y días por pago.', icon: WalletIcon },
-  { id: 'vencimientos', titulo: 'Vencimientos', descripcion: 'Control diario y aviso antes de vencer.', icon: BellRingIcon },
-  { id: 'whatsapp', titulo: 'WhatsApp y Chatwoot', descripcion: 'Cuenta, inbox y nombres de las plantillas aprobadas por Meta.', icon: MessageSquareTextIcon },
+  { id: 'suscripcion', titulo: 'Suscripción', descripcion: 'Prueba gratis, días por pago, recordatorios de renovación y horario del asesor.', icon: WalletIcon },
   { id: 'ia', titulo: 'Agente con IA', descripcion: 'El bot de WhatsApp responde con inteligencia artificial (Groq) y entiende notas de voz.', icon: BrainCircuitIcon },
-  { id: 'mensajes', titulo: 'Mensajes del bot', descripcion: 'Textos que envía el bot. Puedes usar las variables indicadas.', icon: MessageSquareTextIcon },
-  { id: 'integraciones', titulo: 'Integraciones', descripcion: 'Conexión del panel con los flujos de n8n.', icon: PlugIcon },
-  { id: 'general', titulo: 'General', descripcion: 'Zona horaria del sistema.', icon: GlobeIcon },
-].filter((g) => MODULOS.difusiones || !['difusiones', 'integraciones'].includes(g.id));
-
-/** Claves que solo usan las difusiones (se ocultan mientras el módulo está apagado) */
-const esDeDifusiones = (clave: string) => /^(difusion_|plantilla_difusion|n8n_)/.test(clave);
+  { id: 'whatsapp', titulo: 'WhatsApp y Chatwoot', descripcion: 'Cuenta de WhatsApp, Chatwoot y nombres de las plantillas.', icon: MessageSquareTextIcon },
+  { id: 'difusiones', titulo: 'Difusiones', descripcion: 'Ritmo de envío de las difusiones por plantilla.', icon: MegaphoneIcon },
+  { id: 'integraciones', titulo: 'Conexión con n8n', descripcion: 'Clave con la que los flujos de n8n consultan al panel.', icon: PlugIcon },
+  { id: 'general', titulo: 'General', descripcion: 'Zona horaria, sitio web y app.', icon: GlobeIcon },
+];
 
 export default async function ConfiguracionPage() {
   await requerirSesion();
@@ -45,7 +39,6 @@ export default async function ConfiguracionPage() {
   const webhook = `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('x-forwarded-host') ?? h.get('host')}/panel/api/chatwoot/webhook?token=${token ?? ''}`;
   const porGrupo = new Map<string, ConfigFila[]>();
   for (const f of config) {
-    if (!MODULOS.difusiones && esDeDifusiones(f.clave)) continue;
     if (f.clave === 'groq_api_key') continue;
     porGrupo.set(f.grupo, [...(porGrupo.get(f.grupo) ?? []), f]);
   }
@@ -65,7 +58,7 @@ export default async function ConfiguracionPage() {
       </nav>
 
       <div className="grid gap-6">
-        {GRUPOS.slice(0, MODULOS.difusiones ? 2 : 1).map((g) => porGrupo.has(g.id) && <Grupo key={g.id} g={g} filas={porGrupo.get(g.id)!} />)}
+        {GRUPOS.slice(0, 1).map((g) => porGrupo.has(g.id) && <Grupo key={g.id} g={g} filas={porGrupo.get(g.id)!} />)}
 
         <Card id="planes" className="scroll-mt-20">
           <CardHeader>
@@ -75,7 +68,7 @@ export default async function ConfiguracionPage() {
           <CardContent><Planes planes={planes} paises={paises} /></CardContent>
         </Card>
 
-        {GRUPOS.slice(MODULOS.difusiones ? 2 : 1).map((g) => porGrupo.has(g.id) && (
+        {GRUPOS.slice(1).map((g) => porGrupo.has(g.id) && (
           <Grupo key={g.id} g={g} filas={porGrupo.get(g.id)!}>
             {g.id === 'whatsapp' && <WebhookPanel url={webhook} />}
             {g.id === 'ia' && <ClaveGroq fin={finClave} />}
@@ -86,19 +79,19 @@ export default async function ConfiguracionPage() {
   );
 }
 
-/** URL que Chatwoot llama en cada mensaje: notificaciones del chat web y estados de las difusiones */
+/** URL que Chatwoot llama en cada mensaje: estados de las difusiones, comprobantes y pagos verificados */
 function WebhookPanel({ url }: { url: string }) {
   return (
     <details className="mt-6 rounded-xl border p-4 text-sm">
-      <summary className="flex cursor-pointer items-center gap-2 font-medium"><WebhookIcon className="size-4" /> Webhook del panel (notificaciones del chat web)</summary>
+      <summary className="flex cursor-pointer items-center gap-2 font-medium"><WebhookIcon className="size-4" /> Webhook del panel (estados, comprobantes y pagos)</summary>
       <div className="mt-3 grid gap-2 text-muted-foreground">
-        <p>Con este webhook, al cliente del chat web le llega una notificación cuando el bot o un agente le responde.</p>
+        <p>Con este webhook el panel ve al instante si cada difusión llegó o se leyó, recibe los comprobantes de pago y activa el plan cuando el asesor pone la etiqueta pago_verificado.</p>
         <ol className="list-decimal space-y-1 pl-5">
           <li>En Chatwoot: <strong>Configuración → Integraciones → Webhooks → Agregar</strong>.</li>
           <li>Pega esta URL (con la dirección pública del sitio, ej. https://iagro-360.com):
             <code className="mt-1 block break-all rounded bg-muted px-2 py-1 text-foreground">{url}</code>
           </li>
-          <li>Marca los eventos <strong>Mensaje creado</strong> y <strong>Mensaje actualizado</strong>.</li>
+          <li>Marca los eventos <strong>Mensaje creado</strong>, <strong>Mensaje actualizado</strong> y <strong>Conversación actualizada</strong>.</li>
         </ol>
       </div>
     </details>

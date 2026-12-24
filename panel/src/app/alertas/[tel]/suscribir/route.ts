@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { firmaValida } from '@/lib/chat-web';
-import { guardarSuscripcion, type Suscripcion } from '@/lib/chat-push';
+import { firmaValida } from '@/lib/firma-tel';
+import { guardarSuscripcion, type Suscripcion } from '@/lib/push';
 import { alertasActivadas } from '@/lib/notificaciones';
 
 /**

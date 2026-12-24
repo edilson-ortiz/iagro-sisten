@@ -1,12 +1,11 @@
 import 'server-only';
 import webpush from 'web-push';
 import { query, sql } from '@/lib/db';
-import { rutaChat } from '@/lib/chat-web';
+import { rutaAlertas } from '@/lib/firma-tel';
 
 /**
- * Notificaciones push del chat web. Cada navegador que acepta las notificaciones guarda su
- * suscripción en bot_clima.chat_web_push; cuando el bot o un agente responde en Chatwoot,
- * el webhook del panel llama a notificarChat() y le llega el aviso aunque tenga el chat cerrado.
+ * Notificaciones push de la página de alertas. Cada navegador que acepta las notificaciones guarda
+ * su suscripción en bot_clima.chat_web_push (el nombre de la tabla viene del antiguo chat web).
  */
 
 export type Suscripcion = { endpoint: string; keys: { p256dh: string; auth: string } };
@@ -26,7 +25,7 @@ export async function clavesVapid() {
   return c;
 }
 
-export async function guardarSuscripcion(tel: string, s: Suscripcion, navegador: string | null, origen: 'chat' | 'alertas' = 'chat') {
+export async function guardarSuscripcion(tel: string, s: Suscripcion, navegador: string | null, origen: 'alertas' = 'alertas') {
   await query(sql`
     INSERT INTO bot_clima.chat_web_push (telefono, endpoint, p256dh, auth, navegador, origen)
     VALUES (${tel}, ${s.endpoint}, ${s.keys.p256dh}, ${s.keys.auth}, ${navegador?.slice(0, 200) ?? null}, ${origen})
@@ -34,29 +33,13 @@ export async function guardarSuscripcion(tel: string, s: Suscripcion, navegador:
                                          navegador = EXCLUDED.navegador, origen = EXCLUDED.origen`);
 }
 
-export async function borrarSuscripcion(tel: string, endpoint: string) {
-  await query(sql`DELETE FROM bot_clima.chat_web_push WHERE telefono = ${tel} AND endpoint = ${endpoint}`);
-}
-
-/** Texto del aviso: sin el formato de WhatsApp (*negrita*, _cursiva_…) y corto */
-function resumen(texto: string | null, adjunto: string | null) {
-  const limpio = (texto ?? '').replace(/\*\*?([^*\n]+)\*\*?/g, '$1').replace(/_([^_\n]+)_/g, '$1').replace(/~([^~\n]+)~/g, '$1').trim();
-  if (limpio) return limpio.length > 180 ? `${limpio.slice(0, 177)}…` : limpio;
-  return adjunto === 'image' ? '📷 Imagen' : adjunto === 'location' ? '📍 Ubicación' : adjunto ? '📎 Archivo' : 'Nuevo mensaje';
-}
-
-/** Avisa a todos los navegadores suscritos de ese teléfono; borra los que ya no existen (404/410) */
-export async function notificarChat(telefono: string, texto: string | null, adjunto: string | null = null) {
-  await enviarA(telefono.replace(/\D/g, ''), { titulo: 'IAGRO Clima', texto: resumen(texto, adjunto), tipo: 'chat' });
-}
-
 /**
- * Lo que llega al service worker (public/chat-sw.js y public/alertas-sw.js).
- *   url: a dónde lleva tocar la notificación (por defecto, el chat web); si es de otro sitio (wa.me) se abre directo.
+ * Lo que llega al service worker (public/alertas-sw.js).
+ *   url: a dónde lleva tocar la notificación (por defecto, su página de alertas); si es de otro sitio (wa.me) se abre directo.
  *   imagen: imagen grande al desplegarla (Android/PC). acciones: hasta 2 botones (Chrome).
  */
 export type Aviso = {
-  titulo: string; texto: string; tipo: 'chat' | 'difusion' | 'alerta';
+  titulo: string; texto: string; tipo: 'difusion' | 'alerta';
   url?: string; imagen?: string; acciones?: { accion: string; titulo: string; url: string }[];
   ref?: string;   // para saber si la tocaron (/alertas/toque)
   abrir?: 'directo' | 'pantalla' | 'pagina';   // qué abre tocarla (configuración notif_modo_apertura)
@@ -78,7 +61,7 @@ async function enviarA(tel: string, aviso: Aviso) {
   if (!subs.length) return { enviados: 0, fallidos: 0 };
 
   const { publica, privada } = await clavesVapid();
-  const datos = JSON.stringify({ ...aviso, url: aviso.url ?? rutaChat(tel) });
+  const datos = JSON.stringify({ ...aviso, url: aviso.url ?? rutaAlertas(tel) });
   let enviados = 0;
   let fallidos = 0;
 
@@ -86,7 +69,7 @@ async function enviarA(tel: string, aviso: Aviso) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, datos, {
         vapidDetails: { subject: 'https://iagro-360.com', publicKey: publica, privateKey: privada },
-        TTL: aviso.tipo === 'chat' ? 12 * 3600 : aviso.tipo === 'alerta' ? 18 * 3600 : 3 * 86400, urgency: 'high', timeout: 10_000,
+        TTL: aviso.tipo === 'alerta' ? 18 * 3600 : 3 * 86400, urgency: 'high', timeout: 10_000,
       });
       enviados++;
       await query(sql`UPDATE bot_clima.chat_web_push SET ultimo_envio_el = now() WHERE id = ${s.id}`);
@@ -94,7 +77,7 @@ async function enviarA(tel: string, aviso: Aviso) {
       fallidos++;
       const estado = (err as { statusCode?: number }).statusCode;
       if (estado === 404 || estado === 410) await query(sql`DELETE FROM bot_clima.chat_web_push WHERE id = ${s.id}`);
-      else console.error('[chat push]', estado ?? '', (err as Error).message);
+      else console.error('[push]', estado ?? '', (err as Error).message);
     }
   }));
   return { enviados, fallidos };

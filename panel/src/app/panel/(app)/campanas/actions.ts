@@ -11,18 +11,6 @@ import type { Resultado } from '@/app/panel/(app)/usuarios/actions';
 
 const MAX_CONTACTOS = 100_000;
 
-/** Plantillas de WhatsApp de Chatwoot (las que se gestionan en Meta) */
-export async function obtenerPlantillas(): Promise<{ plantillas: Plantilla[] } | { error: string }> {
-  await requerirSesion();
-  const conf = await confChatwoot();
-  if ('error' in conf) return { error: conf.error };
-  try {
-    return { plantillas: await plantillasWhatsApp(conf) };
-  } catch (err) {
-    return { error: (err as Error).message };
-  }
-}
-
 /** Pide a Chatwoot que traiga de nuevo las plantillas desde Meta y devuelve la lista actualizada */
 export async function actualizarPlantillas(): Promise<{ plantillas: Plantilla[] } | { error: string }> {
   const sesion = await requerirSesion();

@@ -22,10 +22,8 @@ const LIMITES: Record<string, [number, number]> = {
   lluvia_agrupar_km: [1, 100],
   lluvia_pausar_sin_leer: [0, 20],
   lluvia_horas_para_leer: [1, 168],
-  aviso_vencimiento_dias: [1, 30],
   respuesta_ventana_dias: [1, 14],
   difusion_pausa_ms: [0, 60000],
-  difusion_pausar_sin_respuesta: [0, 20],
   chatwoot_account_id: [1, 1e9],
   chatwoot_inbox_id: [0, 1e9],
   chatwoot_web_inbox_id: [0, 1e9],
@@ -91,7 +89,6 @@ export async function guardarConfig(cambios: Record<string, string | boolean>): 
       default: {
         const t = String(crudo);
         if (t.length > 4000) return { ok: false, error: `"${f.etiqueta}" es demasiado largo.` };
-        if (clave === 'n8n_webhook_difusion' && t && !/^https?:\/\/\S+$/.test(t)) return { ok: false, error: 'La URL del webhook debe empezar con http:// o https://' };
         if (LARGO[clave] && t.trim().length > LARGO[clave]) return { ok: false, error: `"${f.etiqueta}" puede tener como máximo ${LARGO[clave]} caracteres.` };
         if (clave === 'notif_invitar_boton' && !t.trim()) return { ok: false, error: 'El botón de la invitación necesita un texto.' };
         if (clave === 'notif_invitar_imagen_url' && t.trim() && !/^https:\/\/\S+$/.test(t.trim())) return { ok: false, error: 'La imagen debe ser una dirección que empiece con https://' };

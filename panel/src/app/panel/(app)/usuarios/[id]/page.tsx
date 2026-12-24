@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeftIcon, CloudSunIcon, ExternalLinkIcon, MapPinIcon, MessageCircleIcon, PhoneIcon, RadarIcon } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
 import {
-  alertasDeUsuario, datosChatwoot, difusionesDeUsuario, extrasDeUsuario, hoyLocal, obtenerUsuario, pagosDeUsuario, planesActivos,
+  alertasDeUsuario, datosChatwoot, extrasDeUsuario, hoyLocal, obtenerUsuario, pagosDeUsuario, planesActivos,
 } from '@/lib/datos';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,15 +13,11 @@ import { DiasRestantes, EstadoBadge, EstadoMensajeBadge } from '@/components/est
 import { MarcarPagado } from '@/components/marcar-pagado';
 import { EditarUsuario } from '@/components/editar-usuario';
 import { CambiarUbicacion } from '@/components/usuarios/cambiar-ubicacion';
-import { EnlaceChat } from '@/components/usuarios/enlace-chat';
-import { rutaChat } from '@/lib/chat-web';
-import { Reactivar } from '@/components/difusiones/reactivar';
 import { InterruptorAlertas } from '@/components/alertas/interruptor-alertas';
 import { motivoDesactivadas } from '@/lib/situacion-alerta';
 import { pronosticoDeUsuario } from '@/lib/datos-alertas';
 import { consumoDeUsuario } from '@/lib/datos-consumo';
 import { textoFalta } from '@/lib/situacion-alerta';
-import { MODULOS } from '@/lib/modulos';
 import { CambiarPais } from '@/components/usuarios/cambiar-pais';
 import { opcionesPaises } from '@/lib/datos-paises';
 import { query, sql } from '@/lib/db';
@@ -54,8 +50,8 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
   const u = await obtenerUsuario(id);
   if (!u) notFound();
 
-  const [pagos, alertas, difusiones, planes, hoy, cw, pron, tokens, extras] = await Promise.all([
-    pagosDeUsuario(id), alertasDeUsuario(id), MODULOS.difusiones ? difusionesDeUsuario(id) : Promise.resolve([]),
+  const [pagos, alertas, planes, hoy, cw, pron, tokens, extras] = await Promise.all([
+    pagosDeUsuario(id), alertasDeUsuario(id),
     planesActivos(), hoyLocal(), datosChatwoot(), pronosticoDeUsuario(id), consumoDeUsuario(id), extrasDeUsuario(id),
   ]);
   const falta = textoFalta(pron?.proxima_lluvia ?? null);
@@ -99,7 +95,6 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
         <div className="flex flex-wrap gap-2">
           <MarcarPagado usuario={u} planes={planes} hoy={hoy} />
           <EditarUsuario usuario={{ ...u, cortesia: extras?.cortesia ?? false }} />
-          <EnlaceChat ruta={rutaChat(u.telefono)} />
           {urlChatwoot ? (
             <Button variant="outline" asChild>
               <a href={urlChatwoot} target="_blank" rel="noopener noreferrer"><MessageCircleIcon /> Chatwoot <ExternalLinkIcon className="size-3" /></a>
@@ -280,7 +275,7 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
         </CardContent>
       </Card>
 
-      <div className={`mt-4 grid gap-4 ${MODULOS.difusiones ? 'lg:grid-cols-2' : ''}`}>
+      <div className="mt-4 grid gap-4">
         <Card>
           <CardHeader><CardTitle>Alertas recibidas</CardTitle></CardHeader>
           <CardContent>
@@ -303,38 +298,6 @@ export default async function FichaUsuarioPage({ params }: { params: Promise<{ i
             )}
           </CardContent>
         </Card>
-
-        {MODULOS.difusiones && <Card>
-          <CardHeader className="flex-row items-start justify-between gap-2">
-            <div>
-              <CardTitle>Difusiones</CardTitle>
-              {u.difusion_pausada && (
-                <p className="mt-1.5 text-sm text-estado-aviso">
-                  En pausa: no respondió {u.difusiones_sin_respuesta} difusión(es) seguidas. No recibe difusiones (sí alertas).
-                </p>
-              )}
-            </div>
-            {u.difusion_pausada && <Reactivar usuarioId={u.id} />}
-          </CardHeader>
-          <CardContent>
-            {difusiones.length === 0 ? <Vacio texto="No recibió difusiones." /> : (
-              <ul className="divide-y">
-                {difusiones.map((d) => (
-                  <li key={d.difusion_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                    <span>
-                      <Link href={`/panel/difusiones/${d.difusion_id}`} className="font-medium hover:underline">{d.titulo}</Link>
-                      <span className="block text-xs text-muted-foreground">{d.enviado_el ? fmtFechaHora(d.enviado_el) : 'Pendiente'}{d.error ? ` · ${d.error}` : ''}</span>
-                    </span>
-                    <EstadoMensajeBadge
-                      estado={d.error ? 'fallido' : d.leido ? 'leido' : d.entregado ? 'entregado' : 'enviado'}
-                      respondio={d.respondio}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>}
       </div>
     </>
   );

@@ -1,6 +1,6 @@
 // Esquema Drizzle de bot_clima (refleja db/migrations; las migraciones SQL son la fuente de verdad).
 import {
-  bigint, bigserial, boolean, date, doublePrecision, integer, jsonb, numeric, pgSchema, smallint, text,
+  bigint, bigserial, boolean, date, doublePrecision, integer, jsonb, numeric, pgSchema, text,
   timestamp, varchar,
 } from 'drizzle-orm/pg-core';
 
@@ -73,20 +73,6 @@ export const pagos = botClima.table('pagos', {
   venceNuevo: date('vence_nuevo', { mode: 'string' }).notNull(),
   registradoPor: id('registrado_por'),
   nota: text('nota'),
-});
-
-export const alertasEnviadas = botClima.table('alertas_enviadas', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
-  usuarioId: id('usuario_id').notNull(),
-  tipo: varchar('tipo', { length: 30 }).notNull(),
-  probabilidad: smallint('probabilidad'),
-  horaPronostico: ts('hora_pronostico'),
-  enviadaEl: ts('enviada_el').notNull(),
-  estado: varchar('estado', { length: 10 }).$type<EstadoMensaje>().notNull(),
-  entregadoEl: ts('entregado_el'),
-  leidoEl: ts('leido_el'),
-  respondioEl: ts('respondio_el'),
-  error: text('error'),
 });
 
 export const logs = botClima.table('logs', {

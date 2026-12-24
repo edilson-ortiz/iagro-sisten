@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useTheme } from 'next-themes';
 import {
-  BellRingIcon, CloudRainIcon, CoinsIcon, SendIcon, HomeIcon, LogOutIcon, MegaphoneIcon, MenuIcon, MoonIcon, SettingsIcon, SunIcon,
+  BellRingIcon, CloudRainIcon, CoinsIcon, SendIcon, HomeIcon, LogOutIcon, MenuIcon, MoonIcon, SettingsIcon, SunIcon,
   UsersIcon, MonitorIcon, MapIcon, SmartphoneIcon, BrainCircuitIcon, GlobeIcon, FileTextIcon,
 } from 'lucide-react';
 import { Dialog, DialogTitle, SheetContent } from '@/components/ui/dialog';
@@ -16,14 +16,12 @@ import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/logo';
 import { cn, iniciales } from '@/lib/utils';
 import { salir } from '@/app/panel/login/actions';
-import { MODULOS } from '@/lib/modulos';
 
 const NAV = [
   { href: '/panel', label: 'Inicio', icon: HomeIcon },
   { href: '/panel/usuarios', label: 'Usuarios', icon: UsersIcon },
   { href: '/panel/mapa', label: 'Mapa de clientes', icon: MapIcon },
   { href: '/panel/app-web', label: 'App y notificaciones', icon: SmartphoneIcon },
-  { href: '/panel/difusiones', label: 'Difusiones', icon: MegaphoneIcon, oculto: !MODULOS.difusiones },
   { href: '/panel/alertas', label: 'Alertas de lluvia', icon: CloudRainIcon },
   { href: '/panel/campanas', label: 'Difusiones', icon: SendIcon },
   { href: '/panel/plantillas', label: 'Plantillas', icon: FileTextIcon },
@@ -31,7 +29,7 @@ const NAV = [
   { href: '/panel/paises', label: 'Países', icon: GlobeIcon },
   { href: '/panel/consumo', label: 'Consumo', icon: CoinsIcon },
   { href: '/panel/configuracion', label: 'Configuración', icon: SettingsIcon },
-].filter((n) => !n.oculto);
+];
 
 function Navegacion({ onNavegar }: { onNavegar?: () => void }) {
   const pathname = usePathname();

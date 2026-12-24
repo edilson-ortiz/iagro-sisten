@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requerirSesion } from '@/lib/auth';
 import { query, registrarLog, sql } from '@/lib/db';
-import { difundirPush } from '@/lib/chat-push';
+import { difundirPush } from '@/lib/push';
 import { enviarInvitacion, enviarPronosticoAhora, extrasWhatsapp, probarAlerta, rutaAlertas, rutaPronostico } from '@/lib/notificaciones';
 import { telefonosConAvisos } from '@/lib/datos-app-web';
 import { normalizarTelefono } from '@/lib/campanas/telefono';
@@ -13,13 +13,13 @@ import type { Resultado } from '@/app/panel/(app)/usuarios/actions';
 const esquema = z.object({
   titulo: z.string().trim().min(1, 'Escribe un título').max(60, 'El título es muy largo (máximo 60)'),
   texto: z.string().trim().min(1, 'Escribe el mensaje').max(240, 'El mensaje es muy largo (máximo 240)'),
-  segmento: z.enum(['avisos', 'instalada', 'alertas', 'numero']),
+  segmento: z.enum(['avisos', 'alertas', 'numero']),
   numero: z.string().optional(),
   whatsapp: z.boolean().optional(),
   imagen: z.string().trim().max(500).optional(),
 });
 
-/** Difusión por notificación push a quienes activaron las notificaciones del chat web */
+/** Difusión por notificación push a quienes activaron las notificaciones */
 export async function enviarDifusionPush(entrada: z.input<typeof esquema>): Promise<Resultado> {
   const sesion = await requerirSesion();
   const d = esquema.safeParse(entrada);

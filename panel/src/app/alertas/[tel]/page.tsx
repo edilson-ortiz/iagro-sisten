@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { query, sql } from '@/lib/db';
-import { firmaValida } from '@/lib/chat-web';
-import { clavesVapid } from '@/lib/chat-push';
+import { firmaValida } from '@/lib/firma-tel';
+import { clavesVapid } from '@/lib/push';
 import { confNotif, enlaceWa, paginaVista } from '@/lib/notificaciones';
 import { interRadar as inter, zillaRadar as zilla } from '@/fuentes/fuentes';
 import { Activar } from './activar';

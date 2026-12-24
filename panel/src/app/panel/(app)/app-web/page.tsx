@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
-  BellRingIcon, CloudRainIcon, CloudSunIcon, HandIcon, ExternalLinkIcon, FlaskConicalIcon, HistoryIcon, MegaphoneIcon, MessageCircleIcon,
-  MessagesSquareIcon, MonitorIcon, MousePointerClickIcon, SlidersHorizontalIcon, SmartphoneIcon, UsersIcon,
-} from 'lucide-react';
+  BellRingIcon, CloudRainIcon, CloudSunIcon, HandIcon, FlaskConicalIcon, HistoryIcon, MegaphoneIcon, MessageCircleIcon,
+  MessagesSquareIcon, MousePointerClickIcon, SlidersHorizontalIcon, } from 'lucide-react';
 import { requerirSesion } from '@/lib/auth';
 import {
-  contarDestinatarios, historialDifusionesPush, listarAppWeb, resumenAppWeb, type FiltroAppWeb,
+  contarDestinatarios, historialDifusionesPush,
 } from '@/lib/datos-app-web';
 import { listarConfig, type ConfigFila } from '@/lib/datos-config';
 import {
@@ -17,32 +16,28 @@ import { FormGrupo } from '@/components/config/form-grupo';
 import { ProbarNotificaciones } from '@/components/app-web/probar-notificaciones';
 import { TokenWhatsapp } from '@/components/app-web/token-whatsapp';
 import { QuitarAlertas } from '@/components/app-web/quitar-alertas';
-import { rutaChat } from '@/lib/chat-web';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Encabezado } from '@/components/shell';
 import { StatCard } from '@/components/stat-card';
-import { FiltrosUrl } from '@/components/filtros-url';
 import { FormDifusionPush } from '@/components/app-web/form-difusion-push';
-import { fmtFecha, fmtFechaHora, fmtRelativo, fmtTelefono } from '@/lib/utils';
+import { fmtFechaHora, fmtRelativo, fmtTelefono } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'App y notificaciones' };
 
-const PLATAFORMA: Record<string, string> = { android: 'Android', ios: 'iPhone', pc: 'Computadora' };
-const SEGMENTO: Record<string, string> = { avisos: 'Con notificaciones', alertas: 'Con alertas', instalada: 'App instalada', numero: 'Un número' };
+const SEGMENTO: Record<string, string> = { avisos: 'Con notificaciones', alertas: 'Con alertas', instalada: 'App instalada (chat web)', numero: 'Un número' };
 const TIPO_ENVIO: Record<string, string> = {
   invitacion: 'Invitación WhatsApp', alerta: 'Alerta', bienvenida: 'Bienvenida', prueba: 'Prueba', seguimiento: 'Seguimiento', pronostico: 'Pronóstico',
 };
 const ACCION: Record<string, string> = { cuerpo: 'La notificación', b1: 'Botón 1', b2: 'Botón 2' };
 const ESTADO_PLAN: Record<string, string> = { prueba: 'Prueba', pagado: 'Pagado', vencido: 'Vencido', cortesia: 'Cortesía' };
 
-export default async function AppWebPage({ searchParams }: { searchParams: Promise<{ ver?: string; q?: string; toques?: string }> }) {
+export default async function AppWebPage({ searchParams }: { searchParams: Promise<{ toques?: string }> }) {
   await requerirSesion();
-  const { ver, q, toques: verToques } = await searchParams;
+  const { toques: verToques } = await searchParams;
   const soloSinEnviar = verToques !== 'todos';
-  const filtro: FiltroAppWeb = ver === 'instalada' || ver === 'avisos' ? ver : 'todos';
-  const [resumen, filas, destinatarios, historial, notif, envios, corridas, suscritos, token, config, paraPronostico, toques, listaToques] = await Promise.all([
-    resumenAppWeb(), listarAppWeb(filtro, q ?? ''), contarDestinatarios(), historialDifusionesPush(),
+  const [destinatarios, historial, notif, envios, corridas, suscritos, token, config, paraPronostico, toques, listaToques] = await Promise.all([
+    contarDestinatarios(), historialDifusionesPush(),
     resumenNotif(), historialNotif(), corridasNotif(), suscritosAlertas(), tokenWhatsappGuardado(), listarConfig(),
     contarParaPronostico(), resumenToques(), listarToques(soloSinEnviar),
   ]);
@@ -53,12 +48,12 @@ export default async function AppWebPage({ searchParams }: { searchParams: Promi
     <>
       <Encabezado
         titulo="App y notificaciones"
-        descripcion="Alertas en el celular ligadas al número de cada cliente, el chat web y difusiones por notificación."
+        descripcion="Alertas en el celular ligadas al número de cada cliente y difusiones por notificación."
       />
 
       <nav className="-mx-1 mb-6 flex gap-1 overflow-x-auto px-1 pb-1">
         {[['probar', 'Probar con mi número'], ['pronostico', 'Enviar pronóstico'], ['toques', 'Tocaron sin enviar'], ['alertas', 'Clientes con alertas'], ['difusion', 'Enviar notificación'],
-          ['invitacion', 'Invitación'], ['reglas', 'Alertas automáticas'], ['textos', 'Botones y textos'], ['historial', 'Historial'], ['chat', 'Chat web']]
+          ['invitacion', 'Invitación'], ['reglas', 'Alertas automáticas'], ['textos', 'Botones y textos'], ['historial', 'Historial'], ['enviadas', 'Notificaciones enviadas']]
           .map(([id, t]) => <a key={id} href={`#${id}`} className="shrink-0 rounded-full border bg-card px-3 py-1.5 text-sm hover:bg-accent">{t}</a>)}
       </nav>
 
@@ -204,7 +199,7 @@ export default async function AppWebPage({ searchParams }: { searchParams: Promi
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><MegaphoneIcon className="size-4" /> Enviar notificación</CardTitle>
           <CardDescription>
-            Llega como notificación del celular o la computadora a quienes la activaron, aunque tengan el chat cerrado. Es gratis: no pasa por WhatsApp.
+            Llega como notificación del celular o la computadora a quienes la activaron. Es gratis: no pasa por WhatsApp.
           </CardDescription>
         </CardHeader>
         <CardContent><FormDifusionPush destinatarios={destinatarios} botones={botones} /></CardContent>
@@ -309,91 +304,7 @@ export default async function AppWebPage({ searchParams }: { searchParams: Promi
         </CardContent>
       </Card>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard titulo="Abrieron el chat" valor={resumen.personas} detalle={`${resumen.activos_7d} en los últimos 7 días`} icon={UsersIcon} />
-        <StatCard titulo="Instalaron la app" valor={resumen.instaladas} icon={SmartphoneIcon} tono="pagado" href="/panel/app-web?ver=instalada#chat" />
-        <StatCard titulo="Con notificaciones" valor={resumen.con_avisos} detalle={`${resumen.dispositivos} dispositivo(s)`} icon={BellRingIcon} tono="prueba" href="/panel/app-web?ver=avisos#chat" />
-        <StatCard titulo="Difusiones enviadas" valor={resumen.difusiones} icon={MegaphoneIcon} tono="aviso" />
-      </div>
-
-      <Card id="chat" className="mb-6 scroll-mt-20">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><UsersIcon className="size-4" /> Personas del chat web</CardTitle>
-          <CardDescription>Se registra cada vez que alguien abre su enlace del chat web.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <FiltrosUrl
-            param="ver"
-            pestanas={[
-              { v: '', label: 'Todos', n: resumen.personas },
-              { v: 'instalada', label: 'Instalaron la app', n: resumen.instaladas },
-              { v: 'avisos', label: 'Con notificaciones', n: resumen.con_avisos },
-            ]}
-            busqueda="Buscar por nombre o teléfono…"
-          />
-          {filas.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              {resumen.personas === 0 ? 'Todavía nadie abrió el chat web. Copia el enlace de un cliente desde su ficha → Chat web.' : 'No hay personas en esta vista.'}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Persona</TableHead>
-                    <TableHead>Equipo</TableHead>
-                    <TableHead>App</TableHead>
-                    <TableHead>Notificaciones</TableHead>
-                    <TableHead>Última visita</TableHead>
-                    <TableHead className="text-right">Visitas</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filas.map((f) => (
-                    <TableRow key={f.telefono}>
-                      <TableCell>
-                        {f.usuario_id ? (
-                          <Link href={`/panel/usuarios/${f.usuario_id}`} className="font-medium hover:underline">{f.nombre ?? 'Sin nombre'}</Link>
-                        ) : (
-                          <span className="text-muted-foreground">No registrado</span>
-                        )}
-                        <span className="block text-xs tabular-nums text-muted-foreground">{fmtTelefono(f.telefono)}</span>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1.5">
-                          {f.plataforma === 'pc' ? <MonitorIcon className="size-3.5" /> : <SmartphoneIcon className="size-3.5" />}
-                          {f.plataforma ? PLATAFORMA[f.plataforma] : '—'}
-                        </span>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {f.instalada_el
-                          ? <span className="text-estado-pagado">Instalada <span className="block text-xs text-muted-foreground">{fmtFecha(f.instalada_el)}</span></span>
-                          : <span className="text-muted-foreground">No</span>}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {f.dispositivos > 0
-                          ? <span className="text-estado-prueba">Activas{f.dispositivos > 1 ? ` (${f.dispositivos})` : ''} <span className="block text-xs text-muted-foreground">desde {fmtFecha(f.avisos_desde)}</span></span>
-                          : <span className="text-muted-foreground">No</span>}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap" title={fmtFechaHora(f.ultima_visita_el)}>{fmtRelativo(f.ultima_visita_el)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{f.visitas}</TableCell>
-                      <TableCell className="text-right">
-                        <a href={rutaChat(f.telefono)} target="_blank" rel="noopener noreferrer"
-                           className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-primary hover:bg-accent" title="Abrir su chat web">
-                          <MessagesSquareIcon className="size-3.5" /> Chat <ExternalLinkIcon className="size-3" />
-                        </a>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
+      <Card id="enviadas" className="scroll-mt-20">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><HistoryIcon className="size-4" /> Notificaciones enviadas</CardTitle>
         </CardHeader>

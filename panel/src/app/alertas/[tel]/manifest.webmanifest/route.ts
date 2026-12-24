@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { firmaValida } from '@/lib/chat-web';
+import { firmaValida } from '@/lib/firma-tel';
 
 /** Manifest de la página de alertas: en iPhone las notificaciones solo funcionan agregándola a la pantalla de inicio */
 export const dynamic = 'force-dynamic';

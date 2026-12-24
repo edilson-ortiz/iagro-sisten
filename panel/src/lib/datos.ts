@@ -178,17 +178,6 @@ export async function alertasDeUsuario(id: number) {
     SELECT * FROM bot_clima.alertas_enviadas WHERE usuario_id = ${id} ORDER BY enviada_el DESC LIMIT 50`);
 }
 
-export type EnvioFila = {
-  difusion_id: number; titulo: string; enviado_el: string | null; enviado: boolean; entregado: boolean;
-  leido: boolean; respondio: boolean; error: string | null;
-};
-export async function difusionesDeUsuario(id: number) {
-  return query<EnvioFila>(sql`
-    SELECT e.difusion_id, d.titulo, e.enviado_el, e.enviado, e.entregado, e.leido, e.respondio, e.error
-    FROM bot_clima.difusion_envios e JOIN bot_clima.difusiones d ON d.id = e.difusion_id
-    WHERE e.usuario_id = ${id} ORDER BY COALESCE(e.enviado_el, e.created_at) DESC LIMIT 50`);
-}
-
 export async function planesActivos() {
   return query<Pick<Plan, 'id' | 'nombre' | 'dias' | 'moneda'> & { monto: number }>(sql`
     SELECT id, nombre, dias, monto, moneda FROM bot_clima.planes WHERE activo ORDER BY orden, id`);

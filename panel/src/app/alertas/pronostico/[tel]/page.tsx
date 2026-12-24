@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { query, sql } from '@/lib/db';
-import { firmaValida } from '@/lib/chat-web';
+import { firmaValida } from '@/lib/firma-tel';
 import { pronosticoWa, type DiaPronostico } from '@/lib/pronostico-wa';
 import { BOTONERA_PREDETERMINADA, enlaceWhatsapp, opcionesBotonera } from '@/lib/botonera-wa';
 import s from './pronostico.module.css';

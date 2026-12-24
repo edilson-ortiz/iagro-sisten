@@ -1,8 +1,8 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { query, registrarLog, sql } from '@/lib/db';
-import { firmaChat } from '@/lib/chat-web';
-import { enviarPush, type Aviso } from '@/lib/chat-push';
+import { firmaTel, rutaAlertas } from '@/lib/firma-tel';
+import { enviarPush, type Aviso } from '@/lib/push';
 import { chatwoot } from '@/lib/cobro-wa';
 import { imagenWa } from '@/lib/imagen-wa';
 import { paramsImagen, pronosticoWa, rutaImagen, type DiaPronostico } from '@/lib/pronostico-wa';
@@ -47,26 +47,11 @@ export async function confNotif(): Promise<ConfNotif> {
 const sitio = (c: ConfNotif) => c.txt('sitio_url', 'https://iagro-360.com').replace(/\/+$/, '');
 const zona = (c: ConfNotif) => c.txt('zona_horaria', 'America/La_Paz');
 
-/** Página de activación de un teléfono (relativa; la firma es la misma del chat web) */
-export const rutaAlertas = (telefono: string) => {
-  const tel = telefono.replace(/\D/g, '');
-  return `/alertas/${tel}?k=${firmaChat(tel)}`;
-};
+export { rutaAlertas };
 
 /** Enlace que abre el chat de IAGRO en WhatsApp con el texto ya escrito */
 export const enlaceWa = (c: ConfNotif, texto: string) =>
   `https://wa.me/${c.txt('whatsapp_numero', '59176783965').replace(/\D/g, '')}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
-
-/**
- * A dónde lleva tocar una notificación: /alertas/wa redirige a la app de WhatsApp con el texto escrito
- * (y registra el toque si trae ref). Ver src/app/alertas/wa/route.ts.
- */
-export function enlaceAlerta(texto: string, ref?: string, accion?: string) {
-  const q = new URLSearchParams({ t: texto });
-  if (ref) q.set('r', ref);
-  if (accion) q.set('a', accion);
-  return `/alertas/wa?${q.toString()}`;
-}
 
 /**
  * Tocar la notificación abre wa.me DIRECTO: Android lo entrega a la app de WhatsApp (enlace verificado).
@@ -86,7 +71,7 @@ const modo = (c: ConfNotif): ModoApertura => {
 /** Página del pronóstico de un teléfono, con forma de chat de WhatsApp (modo 'pagina') */
 export const rutaPronostico = (telefono: string) => {
   const tel = telefono.replace(/\D/g, '');
-  return `/alertas/pronostico/${tel}?k=${firmaChat(tel)}`;
+  return `/alertas/pronostico/${tel}?k=${firmaTel(tel)}`;
 };
 
 /** Botones de la notificación (los que tienen título) */
@@ -269,8 +254,6 @@ type Destinatario = { telefono: string; nombre: string | null; zona: string | nu
 const fechaLocal = (tz: string, masDias = 0) =>
   new Intl.DateTimeFormat('es-BO', { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' })
     .format(new Date(Date.now() + masDias * 86_400_000));
-
-const num1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ','));
 
 /** Qué reglas se cumplen ese día */
 function motivos(c: ConfNotif, d: DiaPronostico) {

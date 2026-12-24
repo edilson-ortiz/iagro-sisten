@@ -12,8 +12,8 @@ import { cn } from '@/lib/utils';
 
 const UNIDAD: Record<string, string> = {
   lluvia_umbral: '%', lluvia_horas_anticipacion: 'horas', lluvia_max_por_semana: 'por semana', lluvia_horas_entre_alertas: 'horas',
-  lluvia_mm_minimo: 'mm', lluvia_agrupar_km: 'km', prueba_dias: 'días', pago_dias: 'días', aviso_vencimiento_dias: 'días',
-  respuesta_ventana_dias: 'días', difusion_pausa_ms: 'ms', difusion_pausar_sin_respuesta: 'difusiones',
+  lluvia_mm_minimo: 'mm', lluvia_agrupar_km: 'km', prueba_dias: 'días', pago_dias: 'días',
+  respuesta_ventana_dias: 'días', difusion_pausa_ms: 'ms',
   lluvia_pausar_sin_leer: 'alertas', lluvia_horas_para_leer: 'horas',
   tokens_mes: 'mensajes',
   lluvia_fuerte_mm: 'mm', referidos_meta: 'amigos', referidos_premio_dias: 'días',

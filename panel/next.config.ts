@@ -16,8 +16,6 @@ const nextConfig: NextConfig = {
 
   async rewrites() {
     return [
-      // Web del clima (HTML estático en public/clima)
-      { source: '/clima', destination: '/clima/index.html' },
       // URLs registradas en Meta (WhatsApp Business): responden directo, sin redirección
       { source: '/privacidad.html', destination: '/privacidad' },
       { source: '/terminos.html', destination: '/terminos' },
@@ -32,6 +30,7 @@ const nextConfig: NextConfig = {
       { source: '/radar.html', destination: '/radar', permanent: true },
       { source: '/index.html', destination: '/', permanent: true },
       { source: '/contacto.html', destination: '/contacto', permanent: true },
+      { source: '/clima', destination: '/', permanent: true },
     ];
   },
 };

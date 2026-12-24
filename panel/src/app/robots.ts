@@ -5,7 +5,7 @@ const SITIO = (process.env.SITIO_URL || 'https://iagro-360.com').replace(/\/+$/,
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: ['/panel', '/alertas', '/chat', '/l/', '/radar/'] }],
+    rules: [{ userAgent: '*', allow: '/', disallow: ['/panel', '/alertas', '/radar/'] }],
     sitemap: `${SITIO}/sitemap.xml`,
     host: SITIO,
   };

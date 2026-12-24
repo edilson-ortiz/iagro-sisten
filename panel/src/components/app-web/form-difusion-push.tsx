@@ -8,11 +8,11 @@ import { Input, Label, NativeSelect, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { enviarDifusionPush } from '@/app/panel/(app)/app-web/actions';
 
-type Segmento = 'avisos' | 'alertas' | 'instalada' | 'numero';
+type Segmento = 'avisos' | 'alertas' | 'numero';
 
 /** Formulario de difusión por notificación push, con vista previa de cómo se ve en el celular */
 export function FormDifusionPush({ destinatarios, botones }: {
-  destinatarios: { avisos: number; instalada: number; alertas: number };
+  destinatarios: { avisos: number; alertas: number };
   botones: string[];   // títulos de los botones configurados (Botones y textos)
 }) {
   const [titulo, setTitulo] = useState('IAGRO Clima');
@@ -45,7 +45,6 @@ export function FormDifusionPush({ destinatarios, botones }: {
           <NativeSelect id="dp-segmento" value={segmento} onChange={(e) => setSegmento(e.target.value as Segmento)}>
             <option value="avisos">Todos con notificaciones activas ({destinatarios.avisos})</option>
             <option value="alertas">Solo los que activaron las alertas ({destinatarios.alertas})</option>
-            <option value="instalada">Solo los que instalaron la app del chat ({destinatarios.instalada})</option>
             <option value="numero">Un número (para probar)</option>
           </NativeSelect>
         </div>
@@ -77,7 +76,7 @@ export function FormDifusionPush({ destinatarios, botones }: {
             <p className="mt-1 text-xs text-muted-foreground">
               {whatsapp
                 ? `Se abre el chat de IAGRO con el texto listo${botones.length ? `, con los botones ${botones.join(' y ')}` : ''}.`
-                : 'Al tocar la notificación se abre el chat web de cada persona.'}
+                : 'Al tocar la notificación se abre su página de alertas con el pronóstico.'}
             </p>
           </div>
           <Switch id="dp-wa" checked={whatsapp} onChange={setWhatsapp} label="Al tocar, abrir WhatsApp" />
