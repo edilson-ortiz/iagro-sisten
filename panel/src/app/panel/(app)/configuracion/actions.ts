@@ -97,6 +97,8 @@ export async function guardarConfig(cambios: Record<string, string | boolean>): 
         if ((clave === 'atencion_semana' || clave === 'atencion_sabado') && t.trim() && !/^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(t.trim())) return { ok: false, error: `"${f.etiqueta}" va como 08:00-19:00 (vacío = no se atiende).` };
         if (clave === 'recordatorio_dias' && !/^\s*(\d{1,2}\s*(,\s*\d{1,2}\s*)*)?$/.test(t)) return { ok: false, error: 'Los días del recordatorio van separados por coma, ej. 7,3,1.' };
         if (clave === 'recordatorio_plantilla' && t.trim() && !/^[a-z0-9_]{1,512}$/.test(t.trim())) return { ok: false, error: 'El nombre de la plantilla va en minúsculas, sin espacios (ej. recordatorio_plan), como aparece en Meta.' };
+        if (clave === 'app_play_url' && t.trim() && !/^https:\/\/play\.google\.com\/\S+$/.test(t.trim())) return { ok: false, error: 'El enlace de Play Store empieza con https://play.google.com/' };
+        if (clave === 'app_paquete_android' && t.trim() && !/^[a-zA-Z][\w]*(\.[a-zA-Z][\w]*)+$/.test(t.trim())) return { ok: false, error: 'El paquete va como com.empresa.app (lo ves en el enlace de Play Store, después de id=).' };
         if (clave === 'whatsapp_numero' && !/^\d{10,15}$/.test(t.trim())) return { ok: false, error: 'El número de WhatsApp va con código de país y sin +, ej. 59176762207.' };
         valor = t.trim();
       }

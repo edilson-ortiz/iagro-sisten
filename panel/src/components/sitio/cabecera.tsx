@@ -4,16 +4,16 @@ export function Cabecera() {
     <header className="site-header">
       <div className="container">
         <a href="/" className="brand">
-          <img src="/img/logo.png" alt="Iagro" />
-          <span>Iagro<span className="sub">Clima &amp; Agro Data</span></span>
+          <img src="/img/logo.png" alt="IAGRO" />
+          <span>IAGRO<span className="sub">Clima &amp; Agro Data</span></span>
         </a>
-        <nav className="nav-links">
-          <a href="/#servicios">Servicios</a>
-          <a href="/#como-funciona">Cómo funciona</a>
-          <a href="/#app">App Iagro Clima</a>
-          <a href="/contacto">Contacto</a>
+        <nav className="nav-links" aria-label="Secciones">
+          <a href="/#pluviometros">Pluviómetros</a>
+          <a href="/#pronostico">Pronóstico</a>
+          <a href="/#app">App</a>
+          <a href="/#planes">Planes</a>
           <a href="/radar">Radar</a>
-          <a href="/contacto#whatsapp" className="cta-link">Hablar por WhatsApp</a>
+          <a href="/#agente" className="cta-link">Agente de WhatsApp</a>
         </nav>
         {/* Fuera del menú: en celular el menú se oculta y el acceso tiene que seguir visible */}
         <a href="/panel/login" className="login-link">

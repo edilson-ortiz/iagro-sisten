@@ -6,13 +6,16 @@ export function Pie() {
         <div className="footer-grid">
           <div>
             <div className="footer-brand"><img src="/img/logo.png" alt="Iagro" /> Iagro</div>
-            <p>Red de pluviómetros digitales y estaciones meteorológicas conectadas para el agro, con notificaciones por WhatsApp y la app Iagro Clima.</p>
+            <p>Pronóstico de lluvia para tu lote, pluviómetros digitales en tiempo real, radar y alertas por WhatsApp para productores de Santa Cruz, Bolivia.</p>
           </div>
           <div className="footer-col">
-            <h4>Empresa</h4>
-            <a href="/#servicios">Servicios</a>
-            <a href="/#como-funciona">Cómo funciona</a>
-            <a href="/radar">Radar</a>
+            <h4>IAGRO</h4>
+            <a href="/#pluviometros">Pluviómetros en tiempo real</a>
+            <a href="/#pronostico">Pronóstico de lluvia Santa Cruz</a>
+            <a href="/#agente">Agente de WhatsApp</a>
+            <a href="/#app">App IAGRO en Google Play</a>
+            <a href="/#planes">Planes</a>
+            <a href="/radar">Radar de lluvia</a>
             <a href="/contacto">Contacto</a>
           </div>
           <div className="footer-col">
