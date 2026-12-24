@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Cultivo } from '@/lib/sitio-cultivos';
+import type { Diccionario } from '@/lib/i18n/sitio';
 import s from './inicio.module.css';
+
+const fmt = (x: string, v: Record<string, string | number>) => x.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
 
 /** Mezcla dos colores #rrggbb (k de 0 a 1) */
 function mezcla(a: string, b: string, k: number) {
@@ -12,7 +15,7 @@ function mezcla(a: string, b: string, k: number) {
 }
 
 /** La planta del cultivo según los días desde la siembra */
-function Planta({ c, dias }: { c: Cultivo; dias: number }) {
+function Planta({ c, dias, etiqueta }: { c: Cultivo; dias: number; etiqueta: string }) {
   const g = Math.min(1, dias / (c.ciclo * 0.6));
   const ultima = c.etapas[c.etapas.length - 1].desde;
   const seca = dias >= ultima ? Math.min(1, (dias - ultima) / Math.max(1, c.ciclo - ultima)) : 0;
@@ -25,7 +28,7 @@ function Planta({ c, dias }: { c: Cultivo; dias: number }) {
   const delgada = c.id === 'trigo' || c.id === 'arroz';
 
   return (
-    <svg viewBox="0 0 120 200" className={s.cultivoPlanta} role="img" aria-label={`${c.nombre} a los ${dias} días`}>
+    <svg viewBox="0 0 120 200" className={s.cultivoPlanta} role="img" aria-label={fmt(etiqueta, { cultivo: c.nombre, n: dias })}>
       <ellipse cx="60" cy="192" rx="48" ry="7" fill="#6b4f2a" opacity="0.35" />
       {/* Tallo */}
       <path d={`M60 ${base} L60 ${tope}`} stroke={hoja} strokeWidth={c.id === 'cana' ? 7 : c.id === 'maiz' ? 5 : 3} strokeLinecap="round" />
@@ -78,7 +81,7 @@ function Planta({ c, dias }: { c: Cultivo; dias: number }) {
   );
 }
 
-export function Cultivos({ cultivos, whatsapp }: { cultivos: Cultivo[]; whatsapp: string }) {
+export function Cultivos({ cultivos, whatsapp, t }: { cultivos: Cultivo[]; whatsapp: string; t: Diccionario['cultivosUi'] }) {
   const [id, setId] = useState(cultivos[0].id);
   const c = cultivos.find((x) => x.id === id) ?? cultivos[0];
   const [dias, setDias] = useState(Math.round(c.etapas[2].desde + 5));
@@ -108,11 +111,11 @@ export function Cultivos({ cultivos, whatsapp }: { cultivos: Cultivo[]; whatsapp
     return () => cancelAnimationFrame(cuadro.current);
   }, [creciendo, c.ciclo]);
 
-  const texto = `Hola, tengo ${c.nombre.toLowerCase()} en ${etapa.nombre.toLowerCase()}. ¿Cómo viene el clima para mi lote?`;
+  const texto = fmt(t.mensaje, { cultivo: c.nombre.toLowerCase(), etapa: etapa.nombre.toLowerCase() });
 
   return (
     <div className={s.cultivos}>
-      <div className={s.cultivoTabs} role="tablist" aria-label="Cultivo">
+      <div className={s.cultivoTabs} role="tablist" aria-label={t.tabs}>
         {cultivos.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={x.id === c.id} className={x.id === c.id ? s.activo : ''} onClick={() => elegir(x)}>
             <span aria-hidden="true">{x.icono}</span> {x.nombre}
@@ -123,20 +126,20 @@ export function Cultivos({ cultivos, whatsapp }: { cultivos: Cultivo[]; whatsapp
       <div className={s.cultivoCuerpo}>
         <div className={s.cultivoEscena}>
           <div className={s.cultivoCielo} data-etapa={etapaI} />
-          <Planta c={c} dias={dias} />
+          <Planta c={c} dias={dias} etiqueta={t.planta} />
           <div className={s.cultivoDias}>
-            <b>{dias}</b> días desde la siembra
+            <b>{dias}</b> {t.diasDesde}
           </div>
         </div>
 
         <div className={s.cultivoInfo}>
-          <span className={s.etiqueta}>{c.epoca} · ciclo de unos {c.ciclo} días</span>
+          <span className={s.etiqueta}>{fmt(t.ciclo, { epoca: c.epoca, n: c.ciclo })}</span>
           <h3 key={`${c.id}-${etapaI}`} className={s.cultivoEtapa}>{etapa.nombre}</h3>
           <p className={s.cultivoClima}>{etapa.clima}</p>
           <div className={s.cultivoAviso}>
             <span aria-hidden="true">🔔</span>
             <div>
-              <small>IAGRO te avisa</small>
+              <small>{t.teAvisa}</small>
               <b>{etapa.aviso}</b>
             </div>
           </div>
@@ -160,7 +163,7 @@ export function Cultivos({ cultivos, whatsapp }: { cultivos: Cultivo[]; whatsapp
           </div>
 
           <label className={s.deslizador}>
-            <span className={s.ocultoLector}>Días desde la siembra</span>
+            <span className={s.ocultoLector}>{t.deslizador}</span>
             <input
               type="range"
               min={0}
@@ -173,10 +176,10 @@ export function Cultivos({ cultivos, whatsapp }: { cultivos: Cultivo[]; whatsapp
 
           <div className={s.acciones}>
             <button type="button" className={`${s.btn} ${s.btnClaro}`} onClick={() => setCreciendo(true)} disabled={creciendo}>
-              {creciendo ? 'Creciendo…' : '▶ Ver crecer'}
+              {creciendo ? t.creciendo : t.verCrecer}
             </button>
             <a className={`${s.btn} ${s.btnWa}`} href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener">
-              Preguntar por mi {c.nombre.toLowerCase()}
+              {fmt(t.preguntar, { cultivo: c.nombre.toLowerCase() })}
             </a>
           </div>
         </div>

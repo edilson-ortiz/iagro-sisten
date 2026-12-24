@@ -1,19 +1,13 @@
 import type { Metadata } from 'next';
-import { Cabecera } from '@/components/sitio/cabecera';
-import { Pie } from '@/components/sitio/pie';
 import './sitio.css';
 
 export const metadata: Metadata = {
+  // Para que canonical y hreflang salgan con el dominio completo en todas las páginas
+  metadataBase: new URL((process.env.SITIO_URL || 'https://iagro-360.com').replace(/\/+$/, '')),
   icons: { icon: '/img/logo.png' },
 };
 
-/** Sitio público iagro360.xyz: landing, contacto, privacidad, términos */
+/** Sitio público iagro-360.com (español, inglés y portugués: ver [idioma]/layout.tsx y src/middleware.ts) */
 export default function SitioLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <Cabecera />
-      {children}
-      <Pie />
-    </>
-  );
+  return children;
 }

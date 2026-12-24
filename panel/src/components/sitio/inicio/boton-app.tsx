@@ -7,7 +7,9 @@ import s from './inicio.module.css';
  * Botón de la app móvil: en Android, si la app ya está instalada la abre (intent con el paquete); si no,
  * Chrome va solo a Play Store. En los demás equipos, directo a Play Store.
  */
-export function BotonApp({ play, paquete, texto = 'Google Play', clase }: { play: string; paquete: string; texto?: string; clase?: string }) {
+export function BotonApp({ play, paquete, texto = 'Google Play', clase, t }: {
+  play: string; paquete: string; texto?: string; clase?: string; t: { disponible: string; buscala: string };
+}) {
   const [href, setHref] = useState(play);
   useEffect(() => {
     if (paquete && /android/i.test(navigator.userAgent)) {
@@ -22,7 +24,7 @@ export function BotonApp({ play, paquete, texto = 'Google Play', clase }: { play
         <path fill="#4285F4" d="M16.6 15.3 13.3 12l-9.7 10.2c.4.2.9.2 1.4-.1z" />
         <path fill="#EA4335" d="M16.6 8.7 5 2c-.5-.3-1-.3-1.4-.1L13.3 12z" />
       </svg>
-      <span><small>{paquete ? 'Disponible en' : 'Búscala en'}</small>{texto}</span>
+      <span><small>{paquete ? t.disponible : t.buscala}</small>{texto}</span>
     </a>
   );
 }

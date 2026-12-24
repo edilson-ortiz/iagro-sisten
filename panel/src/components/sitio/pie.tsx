@@ -1,32 +1,38 @@
+import { fmt, rutaEn, type Idioma } from '@/lib/i18n/idiomas';
+import { textos } from '@/lib/i18n/sitio';
+
 /** Pie del sitio público */
-export function Pie() {
+export function Pie({ idioma = 'es' }: { idioma?: Idioma }) {
+  const t = textos(idioma).pie;
+  const inicio = rutaEn(idioma, '/');
+  const ancla = (id: string) => `${inicio === '/' ? '' : inicio}/#${id}`;
   return (
     <footer>
       <div className="container">
         <div className="footer-grid">
           <div>
             <div className="footer-brand"><img src="/img/logo.png" alt="Iagro" /> Iagro</div>
-            <p>Pronóstico de lluvia para tu lote, pluviómetros digitales en tiempo real, radar y alertas por WhatsApp para productores de Santa Cruz, Bolivia.</p>
+            <p>{t.descripcion}</p>
           </div>
           <div className="footer-col">
             <h4>IAGRO</h4>
-            <a href="/#pluviometros">Pluviómetros en tiempo real</a>
-            <a href="/#pronostico">Pronóstico de lluvia Santa Cruz</a>
-            <a href="/#cultivos">Clima para soya, maíz, trigo y más</a>
-            <a href="/#agente">Agente de WhatsApp</a>
-            <a href="/#app">App IAGRO en Google Play</a>
-            <a href="/#planes">Planes</a>
-            <a href="/radar">Radar de lluvia</a>
-            <a href="/contacto">Contacto</a>
+            <a href={ancla('pluviometros')}>{t.enlaces.pluviometros}</a>
+            <a href={ancla('pronostico')}>{t.enlaces.pronostico}</a>
+            <a href={ancla('cultivos')}>{t.enlaces.cultivos}</a>
+            <a href={ancla('agente')}>{t.enlaces.agente}</a>
+            <a href={ancla('app')}>{t.enlaces.app}</a>
+            <a href={ancla('planes')}>{t.enlaces.planes}</a>
+            <a href={rutaEn(idioma, '/radar')}>{t.enlaces.radar}</a>
+            <a href={rutaEn(idioma, '/contacto')}>{t.enlaces.contacto}</a>
           </div>
           <div className="footer-col">
-            <h4>Legal</h4>
-            <a href="/privacidad">Política de privacidad</a>
-            <a href="/terminos">Términos de servicio</a>
+            <h4>{t.legal}</h4>
+            <a href={rutaEn(idioma, '/privacidad')}>{t.privacidad}</a>
+            <a href={rutaEn(idioma, '/terminos')}>{t.terminos}</a>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 Iagro 360 - Emprendimiento de Edilson Ortiz Serrano - NIT 9674845011 - Santa Cruz, Bolivia. Todos los derechos reservados.</span>
+          <span>{fmt(t.derechos, { anio: new Date().getFullYear() })}</span>
         </div>
       </div>
     </footer>

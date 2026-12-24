@@ -17,8 +17,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       // URLs registradas en Meta (WhatsApp Business): responden directo, sin redirección
-      { source: '/privacidad.html', destination: '/privacidad' },
-      { source: '/terminos.html', destination: '/terminos' },
+      { source: '/privacidad.html', destination: '/es/privacidad' },
+      { source: '/terminos.html', destination: '/es/terminos' },
     ];
   },
 

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { Pluviometro, RedPluviometros } from '@/lib/mock/pluviometros';
+import type { Diccionario } from '@/lib/i18n/sitio';
 import s from './inicio.module.css';
 
 /**
@@ -10,13 +11,9 @@ import s from './inicio.module.css';
  */
 
 type Periodo = '24h' | '30d' | 'campana';
-const PERIODOS: { id: Periodo; texto: string }[] = [
-  { id: '24h', texto: 'Últimas 24 h' },
-  { id: '30d', texto: '30 días' },
-  { id: 'campana', texto: 'Campaña' },
-];
+const PERIODOS: Periodo[] = ['24h', '30d', 'campana'];
 
-const mm = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('es-BO');
+const fmt = (x: string, v: Record<string, string | number>) => x.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ''));
 
 // Recuadro del mapa (zona agrícola de Santa Cruz)
 const CAJA = { lonMin: -63.8, lonMax: -62.1, latMin: -17.9, latMax: -16.6 };
@@ -25,7 +22,10 @@ const enMapa = (e: Pluviometro) => ({
   y: ((CAJA.latMax - e.lat) / (CAJA.latMax - CAJA.latMin)) * 100,
 });
 
-export function Pluviometros({ red }: { red: RedPluviometros }) {
+export function Pluviometros({ red, t, locale }: { red: RedPluviometros; t: Diccionario['pluvio']; locale: string }) {
+  const mm = (n: number) => (n >= 10 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString(locale);
+  const dia = (x: string) => t.dias[x] ?? x;
+  const mes = (x: string) => t.meses[x] ?? x;
   // Arranca en la estación que más llovió hoy, para que el gráfico no salga vacío
   const [id, setId] = useState(
     () => [...red.estaciones].sort((a, b) => b.hoyMm - a.hoyMm)[0]?.id,
@@ -37,9 +37,9 @@ export function Pluviometros({ red }: { red: RedPluviometros }) {
   const serie = useMemo(() => {
     if (!e) return [];
     if (periodo === '24h') return e.horas.map((h) => ({ etiqueta: h.hora, mm: h.mm, normal: null as number | null }));
-    if (periodo === '30d') return e.dias.map((d) => ({ etiqueta: `${d.dia} ${d.fecha}`, mm: d.mm, normal: null as number | null }));
-    return e.campana.map((m) => ({ etiqueta: m.mes, mm: m.mm, normal: m.normal as number | null }));
-  }, [e, periodo]);
+    if (periodo === '30d') return e.dias.map((d) => ({ etiqueta: `${dia(d.dia)} ${d.fecha}`, mm: d.mm, normal: null as number | null }));
+    return e.campana.map((m) => ({ etiqueta: mes(m.mes), mm: m.mm, normal: m.normal as number | null }));
+  }, [e, periodo, t]);
 
   if (!e) return null;
   const max = Math.max(1, ...serie.map((x) => Math.max(x.mm, x.normal ?? 0)));
@@ -49,7 +49,7 @@ export function Pluviometros({ red }: { red: RedPluviometros }) {
   return (
     <div className={s.red}>
       {/* Mapa de estaciones */}
-      <div className={s.mapa} aria-label="Mapa de los pluviómetros">
+      <div className={s.mapa} aria-label={t.mapa}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={s.mapaFondo} aria-hidden="true">
           <path d="M8 70 C20 40 35 30 52 26 C70 22 86 30 94 46 C98 60 92 80 76 88 C58 96 30 94 16 86 Z" />
           <path d="M30 20 C40 40 45 60 42 96" className={s.rio} />
@@ -66,13 +66,13 @@ export function Pluviometros({ red }: { red: RedPluviometros }) {
               style={{ left: `${p.x}%`, top: `${p.y}%`, width: tam, height: tam }}
               onClick={() => { setId(x.id); setMarcado(null); }}
               aria-pressed={x.id === e.id}
-              aria-label={`${x.nombre}: ${mm(x.hoyMm)} mm hoy`}
+              aria-label={fmt(t.puntoAria, { nombre: x.nombre, mm: mm(x.hoyMm) })}
             >
               <span className={s.puntoNombre}>{x.nombre}<b>{mm(x.hoyMm)} mm</b></span>
             </button>
           );
         })}
-        <span className={s.mapaNota}>Santa Cruz · el tamaño es la lluvia de hoy</span>
+        <span className={s.mapaNota}>{t.mapaNota}</span>
       </div>
 
       {/* Lectura de la estación */}
@@ -80,25 +80,25 @@ export function Pluviometros({ red }: { red: RedPluviometros }) {
         <div className={s.lecturaCabeza}>
           <div>
             <p className={s.estacion}>{e.nombre}</p>
-            <p className={s.zona}>Zona {e.zona} · {e.lat.toFixed(2)}, {e.lon.toFixed(2)}</p>
+            <p className={s.zona}>{fmt(t.zona, { zona: t.zonas[e.zona] ?? e.zona })} · {e.lat.toFixed(2)}, {e.lon.toFixed(2)}</p>
           </div>
           <span className={`${s.vivo} ${e.enLinea ? '' : s.vivoApagado}`}>
-            <i /> {e.enLinea ? `En línea · hace ${e.actualizadoHace} min` : 'Sin conexión'}
+            <i /> {e.enLinea ? fmt(t.enLinea, { n: e.actualizadoHace }) : t.sinConexion}
           </span>
         </div>
 
         <div className={s.kpis}>
-          <div><b>{mm(e.hoyMm)}<small> mm</small></b><span>Lluvia hoy</span></div>
-          <div><b>{mm(e.ultimaHoraMm)}<small> mm</small></b><span>Última hora</span></div>
-          <div><b>{e.humedad}<small>%</small></b><span>Humedad</span></div>
-          <div><b>{e.temperatura}<small>°C</small></b><span>Temperatura</span></div>
+          <div><b>{mm(e.hoyMm)}<small> mm</small></b><span>{t.kpis.hoy}</span></div>
+          <div><b>{mm(e.ultimaHoraMm)}<small> mm</small></b><span>{t.kpis.hora}</span></div>
+          <div><b>{e.humedad}<small>%</small></b><span>{t.kpis.humedad}</span></div>
+          <div><b>{e.temperatura}<small>°C</small></b><span>{t.kpis.temperatura}</span></div>
         </div>
 
-        <div className={s.tabs} role="tablist" aria-label="Periodo">
+        <div className={s.tabs} role="tablist" aria-label={t.periodo}>
           {PERIODOS.map((p) => (
-            <button key={p.id} type="button" role="tab" aria-selected={periodo === p.id}
-              className={periodo === p.id ? s.tabActiva : ''} onClick={() => { setPeriodo(p.id); setMarcado(null); }}>
-              {p.texto}
+            <button key={p} type="button" role="tab" aria-selected={periodo === p}
+              className={periodo === p ? s.tabActiva : ''} onClick={() => { setPeriodo(p); setMarcado(null); }}>
+              {t.periodos[p]}
             </button>
           ))}
         </div>
@@ -106,8 +106,8 @@ export function Pluviometros({ red }: { red: RedPluviometros }) {
         <div className={s.grafico}>
           <p className={s.graficoDato} aria-live="polite">
             {sel
-              ? <><b>{mm(sel.mm)} mm</b> · {sel.etiqueta}{sel.normal != null ? ` · normal ${sel.normal} mm` : ''}</>
-              : <><b>{mm(total)} mm</b> en {periodo === '24h' ? 'las últimas 24 horas' : periodo === '30d' ? 'los últimos 30 días' : 'la campaña'} · toca una barra</>}
+              ? <><b>{mm(sel.mm)} mm</b> · {sel.etiqueta}{sel.normal != null ? ` · ${fmt(t.normal, { n: sel.normal })}` : ''}</>
+              : <><b>{mm(total)} mm</b> {fmt(t.total, { periodo: t.enPeriodo[periodo] })}</>}
           </p>
           <div className={s.barras} style={{ gridTemplateColumns: `repeat(${serie.length}, 1fr)` }} onMouseLeave={() => setMarcado(null)}>
             {serie.map((x, i) => (
@@ -121,7 +121,7 @@ export function Pluviometros({ red }: { red: RedPluviometros }) {
           </div>
           <div className={s.ejes}>
             <span>{serie[0]?.etiqueta}</span>
-            {periodo === 'campana' && <span className={s.leyenda}><i /> lluvia normal</span>}
+            {periodo === 'campana' && <span className={s.leyenda}><i /> {t.lluviaNormal}</span>}
             <span>{serie[serie.length - 1]?.etiqueta}</span>
           </div>
         </div>
